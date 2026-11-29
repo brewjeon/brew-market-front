@@ -10,6 +10,8 @@ type Reservation = {
   version: number | null;
   meetingAt: string | null;
   meetingPlace: string | null;
+  meetingVersion?: number | null;
+  meetingConfirmedByBuyer?: boolean;
 };
 type Action = 'CONFIRM' | 'RESCHEDULE' | 'CANCEL' | 'COMPLETE';
 type ReservationChange =
@@ -90,6 +92,24 @@ export default function InquiryReservation({ roomId, update }: { roomId: string;
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : '예약을 변경하지 못했습니다.');
       if (request.action !== 'RESCHEDULE') setReservation(null);
+    } finally {
+      setRetry((value) => value + 1);
+      setBusy(false);
+      submitting.current = false;
+    }
+  }
+
+  async function confirmMeeting(meetingVersion: number) {
+    if (submitting.current || loadError) return;
+
+    submitting.current = true;
+    setBusy(true);
+    setActionError('');
+    try {
+      await mutate('/inquiries' + path + '/confirmation', 'PUT', { meetingVersion });
+      setReservation(null);
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : '약속을 확인하지 못했습니다.');
     } finally {
       setRetry((value) => value + 1);
       setBusy(false);
@@ -190,6 +210,21 @@ export default function InquiryReservation({ roomId, update }: { roomId: string;
             <dd>{reservation.meetingPlace}</dd>
           </div>
         </dl>
+      )}
+      {reservedHere && !editing && reservation.meetingAt && reservation.meetingPlace
+        && reservation.meetingConfirmedByBuyer !== undefined && (
+        <div className="inquiry-reservation-actions">
+          <p className="inquiry-meeting-confirmation" role="status">
+            {reservation.meetingConfirmedByBuyer ? '구매자 확인 완료' : '구매자 확인 대기'}
+          </p>
+          {!reservation.meetingConfirmedByBuyer && reservation.meetingVersion != null && (
+            <button type="button" disabled={busy}
+              onClick={() => {
+                const version = reservation.meetingVersion;
+                if (version != null) void confirmMeeting(version);
+              }}>약속 확인</button>
+          )}
+        </div>
       )}
       {canManage && reservedHere && !editing && <div className="inquiry-reservation-actions">
         <button type="button" className="inquiry-reservation-secondary" disabled={busy}

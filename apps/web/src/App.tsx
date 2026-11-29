@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { ApiError, formatPrice, getPost, statusLabel } from './posts';
 import type { PostDetail, PostDraft, PostStatus } from './posts';
 import { currentMember, mutate } from './account';
@@ -19,7 +19,19 @@ type LoadState =
   | { kind: 'ready'; data: PageData }
   | { kind: 'error'; notFound: boolean };
 
+type Theme = 'light' | 'dark';
+const themeStorageKey = 'brew-market-theme';
+
+function readTheme(): Theme {
+  try {
+    return window.localStorage.getItem(themeStorageKey) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
 export default function App() {
+  const [theme, setTheme] = useState(readTheme);
   const [route, setRoute] = useState(window.location.hash || '#/');
   const [retry, setRetry] = useState(0);
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
@@ -30,6 +42,19 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [selectedDraft, setSelectedDraft] = useState<PostDraft | null>(null);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  function selectTheme(nextTheme: Theme) {
+    setTheme(nextTheme);
+    try {
+      window.localStorage.setItem(themeStorageKey, nextTheme);
+    } catch {
+      // 저장소 접근이 제한돼도 현재 화면의 테마는 전환한다.
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -159,6 +184,19 @@ export default function App() {
       <header className="header">
         <a href="#/" className="brand" aria-label="브루마켓 홈">brew<span>market</span><span className="brand-dot">.</span></a>
         <nav className="actions" aria-label="회원 메뉴">
+          <fieldset className="theme-switch">
+            <legend className="visually-hidden">화면 테마</legend>
+            <label>
+              <input className="visually-hidden" type="radio" name="theme" value="light"
+                checked={theme === 'light'} onChange={() => selectTheme('light')} />
+              <span>라이트</span>
+            </label>
+            <label>
+              <input className="visually-hidden" type="radio" name="theme" value="dark"
+                checked={theme === 'dark'} onChange={() => selectTheme('dark')} />
+              <span>다크</span>
+            </label>
+          </fieldset>
           {authLoading ? <span>로그인 확인 중…</span> : member ? <>
             <span className="header-note">회원 {member.userId}</span>
             <a href="#/inquiries" onClick={() => { setCreating(false); setDraftsOpen(false); }}>내 대화</a>
