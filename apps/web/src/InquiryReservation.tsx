@@ -12,6 +12,7 @@ type Reservation = {
   meetingPlace: string | null;
   meetingVersion?: number | null;
   meetingConfirmedByBuyer?: boolean;
+  buyerCancellationVersion?: number | null;
 };
 type Action = 'CONFIRM' | 'RESCHEDULE' | 'CANCEL' | 'COMPLETE';
 type ReservationChange =
@@ -75,7 +76,9 @@ export default function InquiryReservation({ roomId, update }: { roomId: string;
   }, [path, update, retry]);
 
   async function change(request: ReservationChange) {
-    const version = request.action === 'RESCHEDULE' ? editDraft?.version : reservation?.version;
+    const version = request.action === 'RESCHEDULE'
+      ? editDraft?.version
+      : reservation?.version ?? (request.action === 'CANCEL' ? reservation?.buyerCancellationVersion : null);
     if (version == null || loadError || submitting.current
       || !window.confirm(actions[request.action].confirmation)) return;
     submitting.current = true;
@@ -119,6 +122,7 @@ export default function InquiryReservation({ roomId, update }: { roomId: string;
 
   const canManage = reservation?.version != null && !loadError;
   const reservedHere = reservation?.state === 'RESERVED_HERE' && !loadError;
+  const canCancel = canManage || reservation?.buyerCancellationVersion != null;
   const editing = canManage && reservedHere ? editDraft : null;
   const editStale = editing != null && editing.version !== reservation?.version;
 
@@ -226,12 +230,17 @@ export default function InquiryReservation({ roomId, update }: { roomId: string;
           )}
         </div>
       )}
-      {canManage && reservedHere && !editing && <div className="inquiry-reservation-actions">
+      {canCancel && reservedHere && !editing && <div className="inquiry-reservation-actions">
+        {canManage && (
+          <button type="button" className="inquiry-reservation-secondary" disabled={busy}
+            onClick={startEditing}>약속 변경</button>
+        )}
         <button type="button" className="inquiry-reservation-secondary" disabled={busy}
-          onClick={startEditing}>약속 변경</button>
-        {(['CANCEL', 'COMPLETE'] as const).map((action) => <button key={action} type="button"
-          className={action === 'CANCEL' ? 'inquiry-reservation-secondary' : undefined}
-          disabled={busy} onClick={() => void change({ action })}>{actions[action].label}</button>)}
+          onClick={() => void change({ action: 'CANCEL' })}>{actions.CANCEL.label}</button>
+        {canManage && (
+          <button type="button" disabled={busy}
+            onClick={() => void change({ action: 'COMPLETE' })}>{actions.COMPLETE.label}</button>
+        )}
       </div>}
       {editStale ? (
         <p className="inquiry-reservation-error" role="alert">약속 정보가 바뀌었습니다. 변경을 취소한 뒤 최신 약속을 확인해 주세요.</p>
