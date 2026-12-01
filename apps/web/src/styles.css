@@ -118,6 +118,13 @@ main { max-width: 1160px; margin: auto; padding: 0 32px 80px; min-height: calc(1
 .inquiry-rooms strong, .inquiry-preview { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inquiry-preview, .inquiry-sender, .inquiry-empty { color: var(--muted); }
 .inquiry-preview, .inquiry-sender { font-size: 13px; }
+.upcoming-meetings { margin-top: 16px; }
+.meeting-list { display: grid; gap: 8px; list-style: none; margin: 0 0 14px; padding: 0; }
+.meeting-list a { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); overflow-wrap: anywhere; }
+.meeting-list a:hover { border-color: var(--hover-border); }
+.meeting-list time { color: var(--accent); font-weight: 700; }
+.meeting-list span { color: var(--muted); font-size: 13px; }
+.meeting-list-end { min-height: 1px; }
 .inquiry-reservation-label { display: inline-block; margin-top: 4px; padding: 2px 7px; border-radius: 12px; background: var(--accent-bg); color: var(--accent); font-size: 12px; }
 .inquiry-receipt { align-self: flex-end; margin: 4px 4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.3; }
 .inquiry-unread { flex-shrink: 0; margin-left: auto; padding: 3px 8px; border-radius: 12px; background: var(--accent-bg); color: var(--accent); font-size: 12px; }

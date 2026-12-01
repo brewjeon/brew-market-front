@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import UpcomingMeetings from './UpcomingMeetings';
 import type { FormEvent } from 'react';
 import { mutate } from './account';
 import { readInquiry as read } from './inquiryApi';
@@ -95,6 +96,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
   const [next, setNext] = useState<number | null>(null);
   const [unreadRoomCount, setUnreadRoomCount] = useState(0);
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [showUpcoming, setShowUpcoming] = useState(false);
   const [listUpdatePending, setListUpdatePending] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [peerLastReadId, setPeerLastReadId] = useState<number | null>(null);
@@ -339,15 +341,21 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
         <h1>{roomId ? '거래 문의 내역' : '내 대화'}</h1>
         <div className="inquiry-heading-actions">
           {!roomId && (
-            <button type="button" aria-pressed={unreadOnly} onClick={toggleUnread}>
-              안 읽은 대화 <span className="inquiry-unread">{unreadRoomCount}</span>
-            </button>
+            <>
+              <button type="button" className="secondary" aria-pressed={showUpcoming}
+                onClick={() => setShowUpcoming((current) => !current)}>다가오는 약속</button>
+              {!showUpcoming && (
+                <button type="button" aria-pressed={unreadOnly} onClick={toggleUnread}>
+                  안 읽은 대화 <span className="inquiry-unread">{unreadRoomCount}</span>
+                </button>
+              )}
+            </>
           )}
-          <button type="button" className="inquiry-refresh" onClick={reload} disabled={loading}>새로고침</button>
+          <button type="button" className="inquiry-refresh" onClick={reload} disabled={loading && !showUpcoming}>새로고침</button>
         </div>
       </div>
-      {loading && <p role="status">불러오는 중…</p>}
-      {error && <p role="alert">{error}</p>}
+      {!showUpcoming && loading && <p role="status">불러오는 중…</p>}
+      {!showUpcoming && error && <p role="alert">{error}</p>}
       {roomId ? (
         <>
           <InquiryReservation key={roomId} roomId={roomId} update={reservationUpdate + refresh} />
@@ -375,7 +383,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
             await mutate('/inquiries/' + roomId + '/messages', 'POST', { content });
           }} />}
         </>
-      ) : (
+      ) : showUpcoming ? <UpcomingMeetings key={refresh} /> : (
         <>
           {listUpdatePending && (
             <button type="button" className="inquiry-list-update" disabled={loading} onClick={() => {
