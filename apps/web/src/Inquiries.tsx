@@ -5,6 +5,7 @@ import { mutate } from './account';
 import { readInquiry as read } from './inquiryApi';
 import type { Room, RoomPage } from './inquiryApi';
 import InquiryReservation from './InquiryReservation';
+
 type Message = { id: number; senderId: number; content: string; kind?: 'TEXT' | 'SYSTEM' };
 
 export function InquiryForm({ send, label }: { send: (content: string) => Promise<void>; label: string }) {
@@ -15,10 +16,13 @@ export function InquiryForm({ send, label }: { send: (content: string) => Promis
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     if (!content.trim() || submitting.current) return;
+
     submitting.current = true;
     setBusy(true);
     setError('');
+
     try {
       await send(content);
       setContent('');
@@ -54,6 +58,7 @@ export function NewInquiry({ post }: { post: { id: number; title: string } }) {
     void read<{ roomId: number | null }>('/by-post/' + postId, request.signal)
       .then(({ roomId }) => {
         if (request.signal.aborted) return;
+
         if (roomId !== null) {
           window.location.replace('#/inquiries/' + roomId);
         } else {
@@ -63,6 +68,7 @@ export function NewInquiry({ post }: { post: { id: number; title: string } }) {
       .catch(() => {
         if (!request.signal.aborted) setError('기존 대화를 확인하지 못했습니다.');
       });
+
     return () => request.abort();
   }, [postId, attempt]);
 
@@ -103,7 +109,9 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
+  const [upcomingUpdate, setUpcomingUpdate] = useState(0);
   const [reservationUpdate, setReservationUpdate] = useState(0);
+
   const messageList = useRef<HTMLUListElement>(null);
   const readThrough = useRef(0);
   const pendingReads = useRef(new Set<number>());
@@ -111,9 +119,11 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
   const lastLoadedMessageId = useRef<number | null>(null);
   const refreshAfterMore = useRef<(() => void) | null>(null);
   const jumpToLatest = useRef(false);
+
   const lastSentId = messages.reduce<number | undefined>(
     (latest, message) => message.senderId === userId && message.kind !== 'SYSTEM' ? message.id : latest, undefined,
   );
+
   useEffect(() => {
     if (!roomId) return;
 
@@ -126,13 +136,17 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
         changed = true;
         return;
       }
+
       fetching = true;
+
       try {
         const [history, state] = await Promise.all([
           read<Message[]>('/' + roomId + '/messages', request.signal),
           read<{ peerLastReadId: number }>('/' + roomId + '/read', request.signal),
         ]);
+
         if (request.signal.aborted) return;
+
         setMessages(history);
         setPeerLastReadId((current) => Math.max(current ?? 0, state.peerLastReadId));
         setError('');
@@ -142,8 +156,10 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
         }
       } finally {
         fetching = false;
+
         if (!request.signal.aborted) {
           setLoading(false);
+
           if (changed) {
             changed = false;
             void syncRoom();
@@ -170,6 +186,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
 
   useEffect(() => {
     const list = messageList.current;
+
     if (!roomId || !list || loading || error) return;
 
     const observer = new IntersectionObserver((entries) => {
@@ -178,6 +195,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
       const visibleIds = entries.filter((entry) => entry.isIntersecting)
         .map((entry) => Number(entry.target.getAttribute('data-message-id')));
       const messageId = Math.max(readThrough.current, ...visibleIds);
+
       if (messageId === readThrough.current || pendingReads.current.has(messageId)) return;
 
       pendingReads.current.add(messageId);
@@ -189,6 +207,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
 
     function observeVisibleTab() {
       observer.disconnect();
+
       if (document.visibilityState === 'visible') {
         list?.querySelectorAll('[data-message-id]').forEach((item) => observer.observe(item));
       }
@@ -196,6 +215,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
 
     observeVisibleTab();
     document.addEventListener('visibilitychange', observeVisibleTab);
+
     return () => {
       observer.disconnect();
       document.removeEventListener('visibilitychange', observeVisibleTab);
@@ -217,13 +237,18 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
         changed = true;
         return;
       }
+
       fetching = true;
+
       if (moreRequest.current) refreshAfterMore.current = () => void syncList();
+
       try {
         const page = await read<RoomPage>(query, request.signal);
+
         if (request.signal.aborted) return;
 
         setUnreadRoomCount(page.unreadRoomCount);
+
         const previousRooms = firstPage?.rooms;
         const samePage = previousRooms?.length === page.rooms.length && page.rooms.every((room, index) => {
           const previous = previousRooms[index];
@@ -232,19 +257,25 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
             && room.postId === previous.postId;
         });
         const preserveList = firstPage && (window.scrollY > 0 || lastLoadedMessageId.current !== null);
+
         if (preserveList) {
           setListUpdatePending(!samePage);
         }
+
         if (firstPage && (samePage || preserveList)) {
           const reservations = new Map(page.rooms.map((room) => [room.id, room.reservationConfirmed]));
           let before = page.nextBefore;
+
           while (before !== null && lastLoadedMessageId.current !== null && before > lastLoadedMessageId.current) {
             const moreQuery = '?before=' + before + (unreadOnly ? '&unreadOnly=true' : '');
             const nextPage = await read<RoomPage>(moreQuery, request.signal);
+
             if (request.signal.aborted) return;
+
             nextPage.rooms.forEach((room) => reservations.set(room.id, room.reservationConfirmed));
             before = nextPage.nextBefore;
           }
+
           setRooms((current) => current.map((room) => {
             const reservationConfirmed = reservations.get(room.id);
             return reservationConfirmed === undefined || reservationConfirmed === room.reservationConfirmed
@@ -253,15 +284,18 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
         } else if (!samePage) {
           moreRequest.current?.abort();
           moreRequest.current = null;
+
           firstPage = page;
           setRooms(page.rooms);
           setNext(page.nextBefore);
           setListUpdatePending(false);
+
           if (jumpToLatest.current) {
             jumpToLatest.current = false;
             window.scrollTo(0, 0);
           }
         }
+
         setError('');
       } catch (cause) {
         if (!request.signal.aborted && !firstPage) {
@@ -269,8 +303,10 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
         }
       } finally {
         fetching = false;
+
         if (!request.signal.aborted) {
           if (!moreRequest.current) setLoading(false);
+
           if (changed) {
             changed = false;
             void syncList();
@@ -280,9 +316,16 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
     }
 
     const updates = new EventSource('/api/inquiries/events');
-    updates.onopen = () => void syncList();
-    updates.onmessage = () => void syncList();
+
+    function onListUpdate() {
+      setUpcomingUpdate((value) => value + 1);
+      void syncList();
+    }
+
+    updates.onopen = onListUpdate;
+    updates.onmessage = onListUpdate;
     void syncList();
+
     return () => {
       request.abort();
       moreRequest.current?.abort();
@@ -300,14 +343,18 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
 
   async function loadMore() {
     if (next === null || loading || moreRequest.current || listUpdatePending) return;
+
     const request = new AbortController();
     moreRequest.current = request;
     setLoading(true);
     setError('');
+
     try {
       const query = '?before=' + next + (unreadOnly ? '&unreadOnly=true' : '');
       const page = await read<RoomPage>(query, request.signal);
+
       if (request.signal.aborted) return;
+
       lastLoadedMessageId.current = page.rooms[page.rooms.length - 1]?.lastMessageId ?? lastLoadedMessageId.current;
       setRooms((current) => [...current, ...page.rooms.filter((room) => !current.some(({ id }) => id === room.id))]);
       setNext(page.nextBefore);
@@ -362,6 +409,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
           <ul ref={messageList} className="inquiry-messages">{messages.map((message) => {
             const own = message.senderId === userId;
             const receivedMessageId = own ? undefined : message.id;
+
             if (message.kind === 'SYSTEM') {
               return (
                 <li key={message.id} data-message-id={receivedMessageId} className="inquiry-system">
@@ -369,6 +417,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
                 </li>
               );
             }
+
             return (
               <li key={message.id} data-message-id={receivedMessageId} className={own ? 'inquiry-own' : undefined}>
                 {!own && <span className="inquiry-sender">상대방</span>}
@@ -383,7 +432,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
             await mutate('/inquiries/' + roomId + '/messages', 'POST', { content });
           }} />}
         </>
-      ) : showUpcoming ? <UpcomingMeetings key={refresh} /> : (
+      ) : showUpcoming ? <UpcomingMeetings key={refresh} update={upcomingUpdate} /> : (
         <>
           {listUpdatePending && (
             <button type="button" className="inquiry-list-update" disabled={loading} onClick={() => {
