@@ -1,45 +1,95 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readInquiry } from './inquiryApi';
 
-type MeetingCursor = { meetingAt: string; roomId: number };
-type Meeting = MeetingCursor & { title: string; counterpartNickname: string; meetingPlace: string };
-type MeetingPage = { meetings: Meeting[]; next: MeetingCursor | null };
+type MeetingCursor = {
+  meetingAt: string;
+  roomId: number;
+};
+
+type Meeting = MeetingCursor & {
+  title: string;
+  counterpartNickname: string;
+  meetingPlace: string;
+};
+
+type MeetingPage = {
+  meetings: Meeting[];
+  next: MeetingCursor | null;
+};
 
 const meetingDate = new Intl.DateTimeFormat('ko-KR', {
-  year: 'numeric', month: 'long', day: 'numeric', weekday: 'short',
-  hour: 'numeric', minute: '2-digit',
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  weekday: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
 });
 
-export default function UpcomingMeetings() {
+export default function UpcomingMeetings({ update }: { update: number }) {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [next, setNext] = useState<MeetingCursor | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [handledUpdate, setHandledUpdate] = useState(update);
+
   const request = useRef<AbortController | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
+  const failedRefresh = useRef(false);
 
-  const load = useCallback(async (after: MeetingCursor | null) => {
-    if (request.current) return;
+  const refreshPending = handledUpdate !== update;
+
+  const load = useCallback(async (after: MeetingCursor | null, minimumCount = 1) => {
+    if (request.current) {
+      return;
+    }
+
     const controller = new AbortController();
     request.current = controller;
+
     setLoading(true);
     setError('');
 
-    const query = after ? '?' + new URLSearchParams({
-      after: after.meetingAt,
-      afterRoomId: String(after.roomId),
-    }) : '';
     try {
-      const page = await readInquiry<MeetingPage>('/upcoming-meetings' + query, controller.signal);
-      if (controller.signal.aborted) return;
+      let cursor = after;
+      const loaded = new Map<number, Meeting>();
+
+      do {
+        const query = cursor
+          ? '?' + new URLSearchParams({
+              after: cursor.meetingAt,
+              afterRoomId: String(cursor.roomId),
+            })
+          : '';
+
+        const page: MeetingPage = await readInquiry('/upcoming-meetings' + query, controller.signal);
+
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        page.meetings.forEach((meeting) => loaded.set(meeting.roomId, meeting));
+        cursor = page.next;
+      } while (cursor && loaded.size < minimumCount);
+
+      const loadedMeetings = [...loaded.values()];
+
       setMeetings((current) => {
-        if (!after) return page.meetings;
+        if (!after) {
+          return loadedMeetings;
+        }
+
         const loadedRoomIds = new Set(current.map((meeting) => meeting.roomId));
-        return [...current, ...page.meetings.filter((meeting) => !loadedRoomIds.has(meeting.roomId))];
+
+        return [...current, ...loadedMeetings.filter((meeting) => !loadedRoomIds.has(meeting.roomId))];
       });
-      setNext(page.next);
+
+      setNext(cursor);
     } catch {
-      if (!controller.signal.aborted) setError('약속을 불러오지 못했습니다.');
+      if (!controller.signal.aborted) {
+        failedRefresh.current = after === null;
+        setError('약속을 불러오지 못했습니다.');
+      }
     } finally {
       if (request.current === controller) {
         request.current = null;
@@ -50,6 +100,7 @@ export default function UpcomingMeetings() {
 
   useEffect(() => {
     void load(null);
+
     return () => {
       request.current?.abort();
       request.current = null;
@@ -57,14 +108,42 @@ export default function UpcomingMeetings() {
   }, [load]);
 
   useEffect(() => {
+    if (!refreshPending || loading) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      if (request.current) {
+        return;
+      }
+
+      setHandledUpdate(update);
+      void load(null, meetings.length);
+    }, 150);
+
+    return () => window.clearTimeout(timer);
+  }, [load, loading, meetings.length, refreshPending, update]);
+
+  useEffect(() => {
     const target = sentinel.current;
-    if (!target || !next || loading || error || typeof IntersectionObserver === 'undefined') return;
+
+    if (
+      !target || !next || loading || refreshPending || error
+      || typeof IntersectionObserver === 'undefined'
+    ) {
+      return;
+    }
+
     const observer = new IntersectionObserver((entries) => {
-      if (entries.some(({ isIntersecting }) => isIntersecting)) void load(next);
+      if (entries.some(({ isIntersecting }) => isIntersecting)) {
+        void load(next);
+      }
     }, { rootMargin: '160px' });
+
     observer.observe(target);
+
     return () => observer.disconnect();
-  }, [error, load, loading, next]);
+  }, [error, load, loading, next, refreshPending]);
 
   return (
     <section className="upcoming-meetings" aria-label="다가오는 약속">
@@ -73,7 +152,9 @@ export default function UpcomingMeetings() {
           {meetings.map((meeting) => (
             <li key={meeting.roomId}>
               <a href={'#/inquiries/' + meeting.roomId}>
-                <time dateTime={meeting.meetingAt}>{meetingDate.format(new Date(meeting.meetingAt))}</time>
+                <time dateTime={meeting.meetingAt}>
+                  {meetingDate.format(new Date(meeting.meetingAt))}
+                </time>
                 <strong>{meeting.title}</strong>
                 <span>{meeting.counterpartNickname} · {meeting.meetingPlace}</span>
               </a>
@@ -81,14 +162,24 @@ export default function UpcomingMeetings() {
           ))}
         </ul>
       )}
+
       {loading && <p role="status">약속을 불러오는 중…</p>}
       {error && <p role="alert">{error}</p>}
-      {!loading && !error && meetings.length === 0 && <p className="inquiry-empty">다가오는 약속이 없습니다.</p>}
+      {!loading && !error && meetings.length === 0 && (
+        <p className="inquiry-empty">다가오는 약속이 없습니다.</p>
+      )}
+
       {!loading && (next || error) && (
-        <button type="button" className="secondary" onClick={() => void load(next)}>
+        <button
+          type="button"
+          className="secondary"
+          disabled={refreshPending}
+          onClick={() => void (error && failedRefresh.current ? load(null, meetings.length) : load(next))}
+        >
           {error ? '다시 시도' : '약속 더 보기'}
         </button>
       )}
+
       {next && <div className="meeting-list-end" ref={sentinel} aria-hidden="true" />}
     </section>
   );
