@@ -10,6 +10,8 @@ type Meeting = MeetingCursor & {
   title: string;
   counterpartNickname: string;
   meetingPlace: string;
+  viewerIsBuyer?: boolean;
+  meetingConfirmedByBuyer?: boolean;
 };
 
 type MeetingPage = {
@@ -157,6 +159,14 @@ export default function UpcomingMeetings({ update }: { update: number }) {
                 </time>
                 <strong>{meeting.title}</strong>
                 <span>{meeting.counterpartNickname} · {meeting.meetingPlace}</span>
+
+                {meeting.meetingConfirmedByBuyer !== undefined && meeting.viewerIsBuyer !== undefined && (
+                  <small className="inquiry-reservation-label">
+                    {meeting.meetingConfirmedByBuyer
+                      ? '확인 완료'
+                      : meeting.viewerIsBuyer ? '확인 필요' : '구매자 확인 대기'}
+                  </small>
+                )}
               </a>
             </li>
           ))}

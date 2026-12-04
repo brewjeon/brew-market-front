@@ -124,6 +124,7 @@ main { max-width: 1160px; margin: auto; padding: 0 32px 80px; min-height: calc(1
 .meeting-list a:hover { border-color: var(--hover-border); }
 .meeting-list time { color: var(--accent); font-weight: 700; }
 .meeting-list span { color: var(--muted); font-size: 13px; }
+.meeting-list .inquiry-reservation-label { justify-self: start; margin-top: 0; }
 .meeting-list-end { min-height: 1px; }
 .inquiry-reservation-label { display: inline-block; margin-top: 4px; padding: 2px 7px; border-radius: 12px; background: var(--accent-bg); color: var(--accent); font-size: 12px; }
 .inquiry-receipt { align-self: flex-end; margin: 4px 4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.3; }
