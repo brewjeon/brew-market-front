@@ -118,7 +118,7 @@ main { max-width: 1160px; margin: auto; padding: 0 32px 80px; min-height: calc(1
 .inquiry-rooms strong, .inquiry-preview { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inquiry-preview, .inquiry-sender, .inquiry-empty { color: var(--muted); }
 .inquiry-preview, .inquiry-sender { font-size: 13px; }
-.upcoming-meetings { margin-top: 16px; }
+.inquiry-meetings { margin-top: 16px; }
 .meeting-list { display: grid; gap: 8px; list-style: none; margin: 0 0 14px; padding: 0; }
 .meeting-list a { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); overflow-wrap: anywhere; }
 .meeting-list a:hover { border-color: var(--hover-border); }
