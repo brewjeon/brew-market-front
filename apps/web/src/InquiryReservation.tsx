@@ -5,6 +5,9 @@ import { readInquiry } from './inquiryApi';
 
 type ReservationState = 'AVAILABLE' | 'RESERVED_HERE' | 'RESERVED_ELSEWHERE'
   | 'LEGACY_RESERVED' | 'COMPLETED_HERE' | 'COMPLETED' | 'UNAVAILABLE';
+
+type TradeOutcome = 'TRADED' | 'NOT_TRADED';
+
 type Reservation = {
   state: ReservationState;
   version: number | null;
@@ -13,6 +16,8 @@ type Reservation = {
   meetingVersion?: number | null;
   meetingConfirmedByBuyer?: boolean;
   buyerCancellationVersion?: number | null;
+  canReportTradeOutcome?: boolean;
+  buyerTradeOutcome?: TradeOutcome | null;
 };
 type Action = 'CONFIRM' | 'RESCHEDULE' | 'CANCEL' | 'COMPLETE';
 type ReservationChange =
@@ -40,6 +45,11 @@ const actions: Record<Action, { label: string; confirmation: string }> = {
   RESCHEDULE: { label: '변경 저장', confirmation: '변경한 시간과 장소를 이 대화방에 공유할까요?' },
   CANCEL: { label: '예약 취소', confirmation: '예약을 취소하고 다시 판매 중으로 바꿀까요?' },
   COMPLETE: { label: '거래 완료', confirmation: '거래를 완료하면 게시글 내용과 상태를 수정할 수 없습니다. 완료할까요?' },
+};
+
+const tradeOutcomeLabels: Record<TradeOutcome, string> = {
+  TRADED: '거래했어요',
+  NOT_TRADED: '거래하지 못했어요',
 };
 
 function localMeetingInput(instant: string | null) {
@@ -113,6 +123,27 @@ export default function InquiryReservation({ roomId, update }: { roomId: string;
       setReservation(null);
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : '약속을 확인하지 못했습니다.');
+    } finally {
+      setRetry((value) => value + 1);
+      setBusy(false);
+      submitting.current = false;
+    }
+  }
+
+  async function saveTradeOutcome(outcome: TradeOutcome) {
+    if (submitting.current || loadError || !reservation?.canReportTradeOutcome) {
+      return;
+    }
+
+    submitting.current = true;
+    setBusy(true);
+    setActionError('');
+
+    try {
+      await mutate('/inquiries' + path + '/trade-outcome', 'PUT', { outcome });
+      setReservation((current) => current && { ...current, canReportTradeOutcome: false, buyerTradeOutcome: outcome });
+    } catch (cause) {
+      setActionError(cause instanceof Error ? cause.message : '거래 결과를 남기지 못했습니다.');
     } finally {
       setRetry((value) => value + 1);
       setBusy(false);
@@ -242,6 +273,25 @@ export default function InquiryReservation({ roomId, update }: { roomId: string;
             onClick={() => void change({ action: 'COMPLETE' })}>{actions.COMPLETE.label}</button>
         )}
       </div>}
+
+      {!loadError && reservation?.canReportTradeOutcome && (
+        <div>
+          <p className="inquiry-meeting-confirmation">실제로 거래하셨나요?</p>
+          <div className="inquiry-reservation-actions">
+            <button type="button" className="inquiry-reservation-secondary" disabled={busy}
+              onClick={() => void saveTradeOutcome('TRADED')}>{tradeOutcomeLabels.TRADED}</button>
+            <button type="button" className="inquiry-reservation-secondary" disabled={busy}
+              onClick={() => void saveTradeOutcome('NOT_TRADED')}>{tradeOutcomeLabels.NOT_TRADED}</button>
+          </div>
+        </div>
+      )}
+
+      {!loadError && reservation?.buyerTradeOutcome && (
+        <p className="inquiry-meeting-confirmation" role="status">
+          내가 남긴 결과 · {tradeOutcomeLabels[reservation.buyerTradeOutcome]}
+        </p>
+      )}
+
       {editStale ? (
         <p className="inquiry-reservation-error" role="alert">약속 정보가 바뀌었습니다. 변경을 취소한 뒤 최신 약속을 확인해 주세요.</p>
       ) : actionError && <p className="inquiry-reservation-error" role="alert">{actionError}</p>}
