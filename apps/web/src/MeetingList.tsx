@@ -19,6 +19,25 @@ type MeetingPage = {
   next: MeetingCursor | null;
 };
 
+export type MeetingView = 'upcoming' | 'unresolved';
+
+const meetingViews = {
+  upcoming: {
+    title: '다가오는 약속',
+    empty: '다가오는 약속이 없습니다.',
+    path: '/upcoming-meetings',
+    timeParam: 'after',
+    roomParam: 'afterRoomId',
+  },
+  unresolved: {
+    title: '정리할 약속',
+    empty: '정리할 약속이 없습니다.',
+    path: '/unresolved-meetings',
+    timeParam: 'before',
+    roomParam: 'beforeRoomId',
+  },
+};
+
 const meetingDate = new Intl.DateTimeFormat('ko-KR', {
   year: 'numeric',
   month: 'long',
@@ -28,7 +47,8 @@ const meetingDate = new Intl.DateTimeFormat('ko-KR', {
   minute: '2-digit',
 });
 
-export default function UpcomingMeetings({ update }: { update: number }) {
+export default function MeetingList({ view, update }: { view: MeetingView; update: number }) {
+  const { title, empty, path, timeParam, roomParam } = meetingViews[view];
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [next, setNext] = useState<MeetingCursor | null>(null);
   const [loading, setLoading] = useState(true);
@@ -59,12 +79,12 @@ export default function UpcomingMeetings({ update }: { update: number }) {
       do {
         const query = cursor
           ? '?' + new URLSearchParams({
-              after: cursor.meetingAt,
-              afterRoomId: String(cursor.roomId),
+              [timeParam]: cursor.meetingAt,
+              [roomParam]: String(cursor.roomId),
             })
           : '';
 
-        const page: MeetingPage = await readInquiry('/upcoming-meetings' + query, controller.signal);
+        const page: MeetingPage = await readInquiry(path + query, controller.signal);
 
         if (controller.signal.aborted) {
           return;
@@ -98,7 +118,7 @@ export default function UpcomingMeetings({ update }: { update: number }) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [path, roomParam, timeParam]);
 
   useEffect(() => {
     void load(null);
@@ -148,7 +168,7 @@ export default function UpcomingMeetings({ update }: { update: number }) {
   }, [error, load, loading, next, refreshPending]);
 
   return (
-    <section className="upcoming-meetings" aria-label="다가오는 약속">
+    <section className="inquiry-meetings" aria-label={title}>
       {meetings.length > 0 && (
         <ul className="meeting-list">
           {meetings.map((meeting) => (
@@ -160,7 +180,9 @@ export default function UpcomingMeetings({ update }: { update: number }) {
                 <strong>{meeting.title}</strong>
                 <span>{meeting.counterpartNickname} · {meeting.meetingPlace}</span>
 
-                {meeting.meetingConfirmedByBuyer !== undefined && meeting.viewerIsBuyer !== undefined && (
+                {view === 'upcoming'
+                  && meeting.meetingConfirmedByBuyer !== undefined
+                  && meeting.viewerIsBuyer !== undefined && (
                   <small className="inquiry-reservation-label">
                     {meeting.meetingConfirmedByBuyer
                       ? '확인 완료'
@@ -176,7 +198,7 @@ export default function UpcomingMeetings({ update }: { update: number }) {
       {loading && <p role="status">약속을 불러오는 중…</p>}
       {error && <p role="alert">{error}</p>}
       {!loading && !error && meetings.length === 0 && (
-        <p className="inquiry-empty">다가오는 약속이 없습니다.</p>
+        <p className="inquiry-empty">{empty}</p>
       )}
 
       {!loading && (next || error) && (

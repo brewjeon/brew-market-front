@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import UpcomingMeetings from './UpcomingMeetings';
+import MeetingList, { type MeetingView } from './MeetingList';
 import type { FormEvent } from 'react';
 import { mutate } from './account';
 import { readInquiry as read } from './inquiryApi';
@@ -102,14 +102,14 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
   const [next, setNext] = useState<number | null>(null);
   const [unreadRoomCount, setUnreadRoomCount] = useState(0);
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [showUpcoming, setShowUpcoming] = useState(false);
+  const [meetingView, setMeetingView] = useState<MeetingView | null>(null);
   const [listUpdatePending, setListUpdatePending] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [peerLastReadId, setPeerLastReadId] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
-  const [upcomingUpdate, setUpcomingUpdate] = useState(0);
+  const [meetingListUpdate, setMeetingListUpdate] = useState(0);
   const [reservationUpdate, setReservationUpdate] = useState(0);
 
   const messageList = useRef<HTMLUListElement>(null);
@@ -318,7 +318,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
     const updates = new EventSource('/api/inquiries/events');
 
     function onListUpdate() {
-      setUpcomingUpdate((value) => value + 1);
+      setMeetingListUpdate((value) => value + 1);
       void syncList();
     }
 
@@ -389,20 +389,34 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
         <div className="inquiry-heading-actions">
           {!roomId && (
             <>
-              <button type="button" className="secondary" aria-pressed={showUpcoming}
-                onClick={() => setShowUpcoming((current) => !current)}>다가오는 약속</button>
-              {!showUpcoming && (
+              <button
+                type="button"
+                className="secondary"
+                aria-pressed={meetingView === 'upcoming'}
+                onClick={() => setMeetingView((current) => current === 'upcoming' ? null : 'upcoming')}
+              >
+                다가오는 약속
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                aria-pressed={meetingView === 'unresolved'}
+                onClick={() => setMeetingView((current) => current === 'unresolved' ? null : 'unresolved')}
+              >
+                정리할 약속
+              </button>
+              {meetingView === null && (
                 <button type="button" aria-pressed={unreadOnly} onClick={toggleUnread}>
                   안 읽은 대화 <span className="inquiry-unread">{unreadRoomCount}</span>
                 </button>
               )}
             </>
           )}
-          <button type="button" className="inquiry-refresh" onClick={reload} disabled={loading && !showUpcoming}>새로고침</button>
+          <button type="button" className="inquiry-refresh" onClick={reload} disabled={loading && meetingView === null}>새로고침</button>
         </div>
       </div>
-      {!showUpcoming && loading && <p role="status">불러오는 중…</p>}
-      {!showUpcoming && error && <p role="alert">{error}</p>}
+      {meetingView === null && loading && <p role="status">불러오는 중…</p>}
+      {meetingView === null && error && <p role="alert">{error}</p>}
       {roomId ? (
         <>
           <InquiryReservation key={roomId} roomId={roomId} update={reservationUpdate + refresh} />
@@ -432,7 +446,9 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
             await mutate('/inquiries/' + roomId + '/messages', 'POST', { content });
           }} />}
         </>
-      ) : showUpcoming ? <UpcomingMeetings key={refresh} update={upcomingUpdate} /> : (
+      ) : meetingView !== null ? (
+        <MeetingList key={`${meetingView}:${refresh}`} view={meetingView} update={meetingListUpdate} />
+      ) : (
         <>
           {listUpdatePending && (
             <button type="button" className="inquiry-list-update" disabled={loading} onClick={() => {
