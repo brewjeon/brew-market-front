@@ -30,6 +30,10 @@ function readTheme(): Theme {
   }
 }
 
+function getRoutePath(route: string) {
+  return route.split('?', 1)[0];
+}
+
 export default function App() {
   const [theme, setTheme] = useState(readTheme);
   const [route, setRoute] = useState(window.location.hash || '#/');
@@ -42,6 +46,19 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [selectedDraft, setSelectedDraft] = useState<PostDraft | null>(null);
+
+  const routePath = getRoutePath(route);
+  const postSearch = route.slice(routePath.length + 1);
+  const postListHref = postSearch ? `#/?${postSearch}` : '#/';
+
+  function updatePostSearch(search: string) {
+    const nextRoute = search ? `#/?${search}` : '#/';
+
+    if (nextRoute === route) return;
+
+    window.history.replaceState(window.history.state, '', nextRoute);
+    setRoute(nextRoute);
+  }
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -90,17 +107,24 @@ export default function App() {
     setCreating(false);
     setDraftsOpen(false);
     setSelectedDraft(null);
-    window.location.hash = `/posts/${id}`;
+    const detailPath = `#/posts/${id}`;
+    if (routePath !== detailPath) window.location.hash = detailPath;
+
     setRetry((value) => value + 1);
   }
 
   useEffect(() => {
-    const onNavigate = () => {
+    const onNavigate = (event: HashChangeEvent) => {
+      const previousRoute = new URL(event.oldURL).hash || '#/';
+      const nextRoute = window.location.hash || '#/';
+      setRoute(nextRoute);
+
+      if (getRoutePath(previousRoute) === getRoutePath(nextRoute)) return;
+
       setState({ kind: 'loading' });
       setCreating(false);
       setDraftsOpen(false);
       setSelectedDraft(null);
-      setRoute(window.location.hash || '#/');
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', onNavigate);
@@ -110,9 +134,9 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController();
     setState({ kind: 'loading' });
-    const match = /^#\/posts\/([1-9]\d*)$/.exec(route);
-    const inquiry = /^#\/inquiries(?:\/([1-9]\d*))?$/.exec(route);
-    const newInquiry = /^#\/inquiries\/new\/([1-9]\d*)$/.exec(route);
+    const match = /^#\/posts\/([1-9]\d*)$/.exec(routePath);
+    const inquiry = /^#\/inquiries(?:\/([1-9]\d*))?$/.exec(routePath);
+    const newInquiry = /^#\/inquiries\/new\/([1-9]\d*)$/.exec(routePath);
     let requestVersion = 0;
     let detailLoaded = false;
 
@@ -120,13 +144,13 @@ export default function App() {
       const version = ++requestVersion;
       try {
         let data: PageData;
-        if (route === '#/' || route === '#') {
+        if (routePath === '#/' || routePath === '#') {
           data = { kind: 'list' };
-        } else if (route === '#/my-posts') {
+        } else if (routePath === '#/my-posts') {
           data = { kind: 'mine' };
-        } else if (route === '#/favorites') {
+        } else if (routePath === '#/favorites') {
           data = { kind: 'favorites' };
-        } else if (route === '#/my-neighborhoods') {
+        } else if (routePath === '#/my-neighborhoods') {
           data = { kind: 'neighborhoods' };
         } else if (match) {
           data = { kind: 'detail', post: await getPost(match[1], controller.signal) };
@@ -177,7 +201,7 @@ export default function App() {
       updates?.close();
       controller.abort();
     };
-  }, [route, retry, member?.userId]);
+  }, [routePath, retry, member?.userId]);
 
   return (
     <>
@@ -226,11 +250,11 @@ export default function App() {
           <section className="notice" role="alert">
             <h1>{state.notFound ? '게시글을 찾을 수 없어요' : '게시글을 불러오지 못했어요'}</h1>
             <p>{state.notFound ? '삭제되었거나 잘못된 주소일 수 있습니다.' : '연결을 확인한 뒤 다시 시도해 주세요.'}</p>
-            {state.notFound ? <a className="button" href="#/">목록으로</a> : <button onClick={() => setRetry((value) => value + 1)}>다시 시도</button>}
+            {state.notFound ? <a className="button" href={postListHref}>목록으로</a> : <button onClick={() => setRetry((value) => value + 1)}>다시 시도</button>}
           </section>
         )}
         {!creating && !draftsOpen && state.kind === 'ready' && (state.data.kind === 'list'
-          ? <PostList key={retry} />
+          ? <PostList key={retry} search={postSearch} onSearchChange={updatePostSearch} />
           : state.data.kind === 'mine'
             ? member
               ? <PostList key={`mine-${member.userId}-${retry}`} mine />
@@ -253,14 +277,22 @@ export default function App() {
                   ? <p>내 게시글에는 거래 문의를 보낼 수 없습니다.</p>
                   : <NewInquiry key={`${member.userId}-${state.data.post.id}`} post={state.data.post} />
                 : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 거래 문의를 보낼 수 있습니다.'}</p>
-            : <PostContent key={`${state.data.post.id}-${retry}-${member?.userId ?? 'guest'}`} post={state.data.post} member={member} onSaved={saved} onDeleted={() => { window.location.hash = '/'; setRetry((value) => value + 1); }} />)}
+            : <PostContent key={`${state.data.post.id}-${retry}-${member?.userId ?? 'guest'}`}
+                post={state.data.post} member={member} listHref={postListHref} onSaved={saved}
+                onDeleted={() => { window.location.hash = postListHref; setRetry((value) => value + 1); }} />)}
       </main>
       <footer>가까운 곳에서 시작하는 새로운 쓰임 · 브루마켓</footer>
     </>
   );
 }
 
-function PostContent({ post, member, onSaved, onDeleted }: { post: PostDetail; member: Member | null; onSaved: (id: number) => void; onDeleted: () => void }) {
+function PostContent({ post, member, listHref, onSaved, onDeleted }: {
+  post: PostDetail;
+  member: Member | null;
+  listHref: string;
+  onSaved: (id: number) => void;
+  onDeleted: () => void;
+}) {
   const [favorite, setFavorite] = useState(false);
   const [favoriteLoading, setFavoriteLoading] = useState(false);
   const [favoriteReady, setFavoriteReady] = useState(false);
@@ -320,7 +352,7 @@ function PostContent({ post, member, onSaved, onDeleted }: { post: PostDetail; m
   if (editing && !completed) return <PostForm post={post} onSaved={onSaved} onCancel={() => setEditing(false)} />;
   return (
     <article className="detail">
-      <a className="back-link" href="#/">← 게시글 목록</a>
+      <a className="back-link" href={listHref}>← 게시글 목록</a>
       <div className="detail-heading">
         <PostImage url={imageUrls[selectedImage] ?? null} title={post.title} />
         {imageUrls.length > 1 && <div className="image-thumbnails" aria-label="게시글 사진 선택">

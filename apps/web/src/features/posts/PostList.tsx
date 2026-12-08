@@ -5,11 +5,20 @@ import { fetchNeighborhoods, fetchPostPage } from './postListApi';
 import type { NeighborhoodFilterOption, PostPage } from './postListApi';
 import PostImage from '../../PostImage';
 
-export default function PostList({ mine = false }: { mine?: boolean }) {
-  const [input, setInput] = useState('');
-  const [keyword, setKeyword] = useState('');
-  const [neighborhoodId, setNeighborhoodId] = useState('');
-  const [forSaleOnly, setForSaleOnly] = useState(false);
+type PostListProps =
+  | { mine: true; search?: never; onSearchChange?: never }
+  | { mine?: false; search: string; onSearchChange: (search: string) => void };
+
+export default function PostList({ mine = false, search = '', onSearchChange }: PostListProps) {
+  const params = new URLSearchParams(search);
+  const keyword = (params.get('keyword') ?? '').trim().slice(0, 100);
+  const requestedNeighborhoodId = params.get('neighborhoodId') ?? '';
+  const neighborhoodId = /^[1-9]\d*$/.test(requestedNeighborhoodId) && Number.isSafeInteger(Number(requestedNeighborhoodId))
+    ? requestedNeighborhoodId
+    : '';
+  const forSaleOnly = params.get('forSaleOnly') === 'true';
+
+  const [input, setInput] = useState(keyword);
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodFilterOption[]>([]);
   const [neighborhoodError, setNeighborhoodError] = useState(false);
 
@@ -21,6 +30,18 @@ export default function PostList({ mine = false }: { mine?: boolean }) {
 
   const pending = useRef(false);
   const request = useRef<AbortController | null>(null);
+
+  function updateFilter(name: string, value: string) {
+    const nextParams = new URLSearchParams(search);
+
+    if (value) {
+      nextParams.set(name, value);
+    } else {
+      nextParams.delete(name);
+    }
+
+    onSearchChange?.(nextParams.toString());
+  }
 
   async function load(cursor: PostPage | null) {
     if (pending.current) {
@@ -76,6 +97,10 @@ export default function PostList({ mine = false }: { mine?: boolean }) {
   }, [mine]);
 
   useEffect(() => {
+    setInput(keyword);
+  }, [keyword]);
+
+  useEffect(() => {
     setPosts([]);
     setPage(null);
 
@@ -107,7 +132,10 @@ export default function PostList({ mine = false }: { mine?: boolean }) {
           className="search-form"
           onSubmit={(event) => {
             event.preventDefault();
-            setKeyword(input.trim());
+            const nextKeyword = input.trim();
+
+            setInput(nextKeyword);
+            updateFilter('keyword', nextKeyword);
           }}
         >
           <label className="search-label" htmlFor="post-search">
@@ -129,13 +157,14 @@ export default function PostList({ mine = false }: { mine?: boolean }) {
         <div className="post-list-filters">
           <label className="neighborhood-filter">
             거래 동네
-            <select value={neighborhoodId} onChange={(event) => setNeighborhoodId(event.target.value)}>
+            <select value={neighborhoodId} onChange={(event) => updateFilter('neighborhoodId', event.target.value)}>
               <option value="">전체 동네</option>
               {neighborhoods.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
           </label>
           <label className="for-sale-filter">
-            <input type="checkbox" checked={forSaleOnly} onChange={(event) => setForSaleOnly(event.target.checked)} />
+            <input type="checkbox" checked={forSaleOnly}
+              onChange={(event) => updateFilter('forSaleOnly', event.target.checked ? 'true' : '')} />
             판매 중만 보기
           </label>
         </div>
@@ -161,7 +190,7 @@ export default function PostList({ mine = false }: { mine?: boolean }) {
         <ul className="post-grid">
           {posts.map((post) => (
             <li key={post.id}>
-              <a className="post-card" href={`#/posts/${post.id}`}>
+              <a className="post-card" href={`#/posts/${post.id}${search ? `?${search}` : ''}`}>
                 <PostImage url={post.imageUrl} title={post.title} />
                 <span className={`badge ${post.status}`}>
                   {statusLabel[post.status] ?? '상태 확인 중'}
