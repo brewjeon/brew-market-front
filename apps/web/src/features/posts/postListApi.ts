@@ -21,12 +21,14 @@ export async function fetchNeighborhoods(signal: AbortSignal): Promise<Neighborh
 
 export async function fetchPostPage(
   cursor: PostPage | null, signal: AbortSignal, keyword = '', mine = false, neighborhoodId = '',
+  forSaleOnly = false,
 ): Promise<PostPage> {
   const query = new URLSearchParams();
   if (!mine) query.set('paged', 'true');
 
   if (keyword) query.set('keyword', keyword);
   if (!mine && neighborhoodId) query.set('neighborhoodId', neighborhoodId);
+  if (!mine && forSaleOnly) query.set('forSaleOnly', 'true');
 
   if (cursor?.nextCreatedAt && cursor.nextId !== null) {
     query.set('beforeTime', cursor.nextCreatedAt);

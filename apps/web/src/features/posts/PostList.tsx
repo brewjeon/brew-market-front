@@ -9,6 +9,7 @@ export default function PostList({ mine = false }: { mine?: boolean }) {
   const [input, setInput] = useState('');
   const [keyword, setKeyword] = useState('');
   const [neighborhoodId, setNeighborhoodId] = useState('');
+  const [forSaleOnly, setForSaleOnly] = useState(false);
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodFilterOption[]>([]);
   const [neighborhoodError, setNeighborhoodError] = useState(false);
 
@@ -34,7 +35,7 @@ export default function PostList({ mine = false }: { mine?: boolean }) {
     setError('');
 
     try {
-      const next = await fetchPostPage(cursor, controller.signal, keyword, mine, neighborhoodId);
+      const next = await fetchPostPage(cursor, controller.signal, keyword, mine, neighborhoodId, forSaleOnly);
       if (controller.signal.aborted) {
         return;
       }
@@ -84,7 +85,9 @@ export default function PostList({ mine = false }: { mine?: boolean }) {
       request.current?.abort();
       pending.current = false;
     };
-  }, [keyword, mine, neighborhoodId]);
+  }, [keyword, mine, neighborhoodId, forSaleOnly]);
+
+  const hasFilters = Boolean(keyword || (!mine && (neighborhoodId || forSaleOnly)));
 
   return (
     <>
@@ -122,13 +125,21 @@ export default function PostList({ mine = false }: { mine?: boolean }) {
         </form>}
       </div>
 
-      {!mine && <label className="neighborhood-filter">
-        거래 동네
-        <select value={neighborhoodId} onChange={(event) => setNeighborhoodId(event.target.value)}>
-          <option value="">전체 동네</option>
-          {neighborhoods.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select>
-      </label>}
+      {!mine && (
+        <div className="post-list-filters">
+          <label className="neighborhood-filter">
+            거래 동네
+            <select value={neighborhoodId} onChange={(event) => setNeighborhoodId(event.target.value)}>
+              <option value="">전체 동네</option>
+              {neighborhoods.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+          <label className="for-sale-filter">
+            <input type="checkbox" checked={forSaleOnly} onChange={(event) => setForSaleOnly(event.target.checked)} />
+            판매 중만 보기
+          </label>
+        </div>
+      )}
       {!mine && neighborhoodError && <p role="alert">동네 목록을 불러오지 못했습니다.</p>}
 
       <p className="hint">
@@ -137,9 +148,13 @@ export default function PostList({ mine = false }: { mine?: boolean }) {
 
       {posts.length === 0 && !loading && !error ? (
         <section className="notice">
-          <h3>{keyword || (!mine && neighborhoodId) ? '조건에 맞는 게시글이 없어요' : '아직 게시글이 없어요'}</h3>
+          <h3>{hasFilters ? '조건에 맞는 게시글이 없어요' : '아직 게시글이 없어요'}</h3>
           <p>
-            {mine ? '내가 게시한 글이 여기에 표시됩니다.' : neighborhoodId ? '다른 동네나 전체 동네로 찾아보세요.' : keyword ? '다른 검색어로 찾아보세요.' : '새로운 물건이 등록되면 여기에 표시됩니다.'}
+            {mine ? '내가 게시한 글이 여기에 표시됩니다.'
+              : forSaleOnly ? '판매 중 필터를 끄거나 검색 조건을 바꿔보세요.'
+              : neighborhoodId ? '다른 동네나 전체 동네로 찾아보세요.'
+              : keyword ? '다른 검색어로 찾아보세요.'
+              : '새로운 물건이 등록되면 여기에 표시됩니다.'}
           </p>
         </section>
       ) : (
