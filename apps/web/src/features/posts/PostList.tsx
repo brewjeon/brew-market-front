@@ -1,15 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatPrice, statusLabel } from '../../posts';
 import type { PostSummary } from '../../posts';
 import { fetchNeighborhoods, fetchPostPage } from './postListApi';
 import type { NeighborhoodFilterOption, PostPage } from './postListApi';
 import PostImage from '../../PostImage';
 
-type PostListProps =
-  | { mine: true; search?: never; onSearchChange?: never }
-  | { mine?: false; search: string; onSearchChange: (search: string) => void };
+export interface PostListPosition {
+  postId: number;
+  pageCount: number;
+}
 
-export default function PostList({ mine = false, search = '', onSearchChange }: PostListProps) {
+type PostListProps =
+  | { mine: true; search?: never; onSearchChange?: never; returnPosition?: never; onOpenPost?: never }
+  | {
+      mine?: false;
+      search: string;
+      onSearchChange: (search: string) => void;
+      returnPosition: PostListPosition | null;
+      onOpenPost: (detailRoute: string, position: PostListPosition) => void;
+    };
+
+export default function PostList({ mine = false, search = '', onSearchChange, returnPosition, onOpenPost }: PostListProps) {
   const params = new URLSearchParams(search);
   const keyword = (params.get('keyword') ?? '').trim().slice(0, 100);
   const requestedNeighborhoodId = params.get('neighborhoodId') ?? '';
@@ -24,12 +35,14 @@ export default function PostList({ mine = false, search = '', onSearchChange }: 
 
   const [posts, setPosts] = useState<PostSummary[]>([]);
   const [page, setPage] = useState<PostPage | null>(null);
+  const [pageCount, setPageCount] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const pending = useRef(false);
   const request = useRef<AbortController | null>(null);
+  const restoredPosition = useRef<PostListPosition | null>(null);
 
   function updateFilter(name: string, value: string) {
     const nextParams = new URLSearchParams(search);
@@ -43,7 +56,7 @@ export default function PostList({ mine = false, search = '', onSearchChange }: 
     onSearchChange?.(nextParams.toString());
   }
 
-  async function load(cursor: PostPage | null) {
+  async function load(cursor: PostPage | null, targetPageCount = 1) {
     if (pending.current) {
       return;
     }
@@ -56,19 +69,30 @@ export default function PostList({ mine = false, search = '', onSearchChange }: 
     setError('');
 
     try {
-      const next = await fetchPostPage(cursor, controller.signal, keyword, mine, neighborhoodId, forSaleOnly);
-      if (controller.signal.aborted) {
-        return;
-      }
+      const items: PostSummary[] = [];
+      let next = cursor;
+      let fetchedPages = 0;
+
+      do {
+        next = await fetchPostPage(next, controller.signal, keyword, mine, neighborhoodId, forSaleOnly);
+
+        if (controller.signal.aborted) return;
+
+        items.push(...next.items);
+        fetchedPages++;
+      } while (next.hasNext && fetchedPages < targetPageCount);
 
       setPosts((previous) => {
-        const seen = new Set(previous.map((post) => post.id));
+        const result = new Map((cursor ? previous : []).map((post) => [post.id, post]));
 
-        return cursor
-          ? [...previous, ...next.items.filter((post) => !seen.has(post.id))]
-          : next.items;
+        for (const post of items) {
+          if (!result.has(post.id)) result.set(post.id, post);
+        }
+
+        return [...result.values()];
       });
       setPage(next);
+      setPageCount((previous) => cursor ? previous + fetchedPages : fetchedPages);
     } catch {
       if (!controller.signal.aborted) {
         setError('목록을 불러오지 못했습니다. 다시 시도해 주세요.');
@@ -103,14 +127,22 @@ export default function PostList({ mine = false, search = '', onSearchChange }: 
   useEffect(() => {
     setPosts([]);
     setPage(null);
+    setPageCount(0);
 
-    void load(null);
+    void load(null, returnPosition?.pageCount);
 
     return () => {
       request.current?.abort();
       pending.current = false;
     };
-  }, [keyword, mine, neighborhoodId, forSaleOnly]);
+  }, [keyword, mine, neighborhoodId, forSaleOnly, returnPosition]);
+
+  useLayoutEffect(() => {
+    if (!returnPosition || loading || error || pageCount === 0 || restoredPosition.current === returnPosition) return;
+
+    restoredPosition.current = returnPosition;
+    document.getElementById(`post-list-item-${returnPosition.postId}`)?.scrollIntoView({ block: 'start' });
+  }, [returnPosition, loading, error, pageCount]);
 
   const hasFilters = Boolean(keyword || (!mine && (neighborhoodId || forSaleOnly)));
 
@@ -189,8 +221,13 @@ export default function PostList({ mine = false, search = '', onSearchChange }: 
       ) : (
         <ul className="post-grid">
           {posts.map((post) => (
-            <li key={post.id}>
-              <a className="post-card" href={`#/posts/${post.id}${search ? `?${search}` : ''}`}>
+            <li key={post.id} id={`post-list-item-${post.id}`}>
+              <a className="post-card" href={`#/posts/${post.id}${search ? `?${search}` : ''}`}
+                onClick={(event) => {
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+                  onOpenPost?.(event.currentTarget.hash, { postId: post.id, pageCount });
+                }}>
                 <PostImage url={post.imageUrl} title={post.title} />
                 <span className={`badge ${post.status}`}>
                   {statusLabel[post.status] ?? '상태 확인 중'}
@@ -208,7 +245,7 @@ export default function PostList({ mine = false, search = '', onSearchChange }: 
       {error && <p role="alert" className="error-message">{error}</p>}
       {!loading && (error || page?.hasNext) && (
         <div className="load-more">
-          <button onClick={() => void load(page)}>
+          <button onClick={() => void load(page, page ? 1 : returnPosition?.pageCount)}>
             {error ? '다시 시도' : '더 보기'}
           </button>
         </div>

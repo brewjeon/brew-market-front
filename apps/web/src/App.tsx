@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, formatPrice, getPost, statusLabel } from './posts';
 import type { PostDetail, PostDraft, PostStatus } from './posts';
 import { currentMember, mutate } from './account';
@@ -6,6 +6,7 @@ import type { Member } from './account';
 import PostForm from './PostForm';
 import PostImage from './PostImage';
 import PostList from './features/posts/PostList';
+import type { PostListPosition } from './features/posts/PostList';
 import DraftList from './DraftList';
 import Inquiries, { NewInquiry } from './Inquiries';
 import InquiryNotifications from './InquiryNotifications';
@@ -46,6 +47,8 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [selectedDraft, setSelectedDraft] = useState<PostDraft | null>(null);
+  const [returnPosition, setReturnPosition] = useState<PostListPosition | null>(null);
+  const listVisit = useRef<{ listRoute: string; detailRoute: string; position: PostListPosition } | null>(null);
 
   const routePath = getRoutePath(route);
   const postSearch = route.slice(routePath.length + 1);
@@ -56,8 +59,14 @@ export default function App() {
 
     if (nextRoute === route) return;
 
+    listVisit.current = null;
+    setReturnPosition(null);
     window.history.replaceState(window.history.state, '', nextRoute);
     setRoute(nextRoute);
+  }
+
+  function rememberPostListPosition(detailRoute: string, position: PostListPosition) {
+    listVisit.current = { listRoute: postListHref, detailRoute, position };
   }
 
   useLayoutEffect(() => {
@@ -117,6 +126,18 @@ export default function App() {
     const onNavigate = (event: HashChangeEvent) => {
       const previousRoute = new URL(event.oldURL).hash || '#/';
       const nextRoute = window.location.hash || '#/';
+      const visit = listVisit.current;
+
+      if (visit && previousRoute === visit.detailRoute && nextRoute === visit.listRoute) {
+        setReturnPosition(visit.position);
+      } else {
+        setReturnPosition(null);
+
+        if (visit && (previousRoute !== visit.listRoute || nextRoute !== visit.detailRoute)) {
+          listVisit.current = null;
+        }
+      }
+
       setRoute(nextRoute);
 
       if (getRoutePath(previousRoute) === getRoutePath(nextRoute)) return;
@@ -254,7 +275,8 @@ export default function App() {
           </section>
         )}
         {!creating && !draftsOpen && state.kind === 'ready' && (state.data.kind === 'list'
-          ? <PostList key={retry} search={postSearch} onSearchChange={updatePostSearch} />
+          ? <PostList key={retry} search={postSearch} onSearchChange={updatePostSearch}
+              returnPosition={returnPosition} onOpenPost={rememberPostListPosition} />
           : state.data.kind === 'mine'
             ? member
               ? <PostList key={`mine-${member.userId}-${retry}`} mine />
