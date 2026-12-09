@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import MeetingList, { type MeetingView } from './MeetingList';
 import type { FormEvent } from 'react';
 import { mutate } from './account';
-import { readInquiry as read } from './inquiryApi';
+import { readInquiry as read, readInquiryRoomForPost } from './inquiryApi';
 import type { Room, RoomPage } from './inquiryApi';
 import InquiryReservation from './InquiryReservation';
 
@@ -47,6 +47,30 @@ export function InquiryForm({ send, label }: { send: (content: string) => Promis
   );
 }
 
+export function PostInquiryLink({ postId, inquiryHref }: { postId: number; inquiryHref: string }) {
+  const [roomId, setRoomId] = useState<number | null | undefined>(undefined);
+
+  useEffect(() => {
+    const request = new AbortController();
+
+    void readInquiryRoomForPost(postId, request.signal)
+      .then((result) => {
+        if (!request.signal.aborted) setRoomId(result.roomId);
+      })
+      .catch(() => {
+        // 대화하기 링크로 들어가면 작성 화면에서 다시 확인할 수 있다.
+      });
+
+    return () => request.abort();
+  }, [postId]);
+
+  if (roomId != null) {
+    return <a className="button" href={`#/inquiries/${roomId}`}>대화 이어가기</a>;
+  }
+
+  return <a className="button" href={inquiryHref}>{roomId === null ? '대화 신청' : '대화하기'}</a>;
+}
+
 export function NewInquiry({ post, postHref }: { post: { id: number; title: string }; postHref: string }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
@@ -55,7 +79,7 @@ export function NewInquiry({ post, postHref }: { post: { id: number; title: stri
 
   useEffect(() => {
     const request = new AbortController();
-    void read<{ roomId: number | null }>('/by-post/' + postId, request.signal)
+    void readInquiryRoomForPost(postId, request.signal)
       .then(({ roomId }) => {
         if (request.signal.aborted) return;
 

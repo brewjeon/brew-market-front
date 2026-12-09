@@ -15,3 +15,7 @@ export async function readInquiry<T>(path: string, signal?: AbortSignal): Promis
   if (!response.ok) throw new Error('대화를 불러오지 못했습니다.');
   return response.json();
 }
+
+export function readInquiryRoomForPost(postId: number, signal: AbortSignal) {
+  return readInquiry<{ roomId: number | null }>(`/by-post/${postId}`, signal);
+}
