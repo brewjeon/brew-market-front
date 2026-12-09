@@ -8,7 +8,7 @@ import PostImage from './PostImage';
 import PostList from './features/posts/PostList';
 import type { PostListPosition } from './features/posts/PostList';
 import DraftList from './DraftList';
-import Inquiries, { NewInquiry } from './Inquiries';
+import Inquiries, { NewInquiry, PostInquiryLink } from './Inquiries';
 import InquiryNotifications from './InquiryNotifications';
 import FavoriteList from './FavoriteList';
 import MyNeighborhoods from './MyNeighborhoods';
@@ -417,7 +417,7 @@ function PostContent({ post, member, listHref, inquiryHref, onSaved, onDeleted }
         {favoriteError && <p role="alert">{favoriteError}</p>}
       </div>}
       {member && !post.canManage && (
-        <a className="button" href={inquiryHref}>대화 신청</a>
+        <PostInquiryLink postId={post.id} inquiryHref={inquiryHref} />
       )}
       {member && post.canManage && <section className="manage-post" aria-label="게시글 관리">
         {activeReservation ? <p><a href={'#/inquiries/' + post.reservationRoomId}>예약한 대화로 이동</a></p>
