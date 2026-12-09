@@ -35,6 +35,10 @@ function getRoutePath(route: string) {
   return route.split('?', 1)[0];
 }
 
+function newInquiryHref(postId: number, searchSuffix: string) {
+  return `#/inquiries/new/${postId}${searchSuffix}`;
+}
+
 export default function App() {
   const [theme, setTheme] = useState(readTheme);
   const [route, setRoute] = useState(window.location.hash || '#/');
@@ -48,11 +52,17 @@ export default function App() {
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [selectedDraft, setSelectedDraft] = useState<PostDraft | null>(null);
   const [returnPosition, setReturnPosition] = useState<PostListPosition | null>(null);
-  const listVisit = useRef<{ listRoute: string; detailRoute: string; position: PostListPosition } | null>(null);
+  const listVisit = useRef<{
+    listRoute: string;
+    detailRoute: string;
+    inquiryRoute: string;
+    position: PostListPosition;
+  } | null>(null);
 
   const routePath = getRoutePath(route);
   const postSearch = route.slice(routePath.length + 1);
-  const postListHref = postSearch ? `#/?${postSearch}` : '#/';
+  const searchSuffix = postSearch ? `?${postSearch}` : '';
+  const postListHref = `#/${searchSuffix}`;
 
   function updatePostSearch(search: string) {
     const nextRoute = search ? `#/?${search}` : '#/';
@@ -66,7 +76,12 @@ export default function App() {
   }
 
   function rememberPostListPosition(detailRoute: string, position: PostListPosition) {
-    listVisit.current = { listRoute: postListHref, detailRoute, position };
+    listVisit.current = {
+      listRoute: postListHref,
+      detailRoute,
+      inquiryRoute: newInquiryHref(position.postId, searchSuffix),
+      position,
+    };
   }
 
   useLayoutEffect(() => {
@@ -128,14 +143,14 @@ export default function App() {
       const nextRoute = window.location.hash || '#/';
       const visit = listVisit.current;
 
-      if (visit && previousRoute === visit.detailRoute && nextRoute === visit.listRoute) {
-        setReturnPosition(visit.position);
-      } else {
-        setReturnPosition(null);
+      const visitingPost = visit && (nextRoute === visit.detailRoute || nextRoute === visit.inquiryRoute);
+      const returningToList = visit && nextRoute === visit.listRoute
+        && (previousRoute === visit.detailRoute || previousRoute === visit.inquiryRoute);
 
-        if (visit && (previousRoute !== visit.listRoute || nextRoute !== visit.detailRoute)) {
-          listVisit.current = null;
-        }
+      setReturnPosition(returningToList ? visit.position : null);
+
+      if (!visitingPost && !returningToList) {
+        listVisit.current = null;
       }
 
       setRoute(nextRoute);
@@ -297,10 +312,12 @@ export default function App() {
               ? member
                 ? state.data.post.canManage
                   ? <p>내 게시글에는 거래 문의를 보낼 수 없습니다.</p>
-                  : <NewInquiry key={`${member.userId}-${state.data.post.id}`} post={state.data.post} />
+                  : <NewInquiry key={`${member.userId}-${state.data.post.id}`} post={state.data.post}
+                      postHref={`#/posts/${state.data.post.id}${searchSuffix}`} />
                 : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 거래 문의를 보낼 수 있습니다.'}</p>
             : <PostContent key={`${state.data.post.id}-${retry}-${member?.userId ?? 'guest'}`}
-                post={state.data.post} member={member} listHref={postListHref} onSaved={saved}
+                post={state.data.post} member={member} listHref={postListHref}
+                inquiryHref={newInquiryHref(state.data.post.id, searchSuffix)} onSaved={saved}
                 onDeleted={() => { window.location.hash = postListHref; setRetry((value) => value + 1); }} />)}
       </main>
       <footer>가까운 곳에서 시작하는 새로운 쓰임 · 브루마켓</footer>
@@ -308,10 +325,11 @@ export default function App() {
   );
 }
 
-function PostContent({ post, member, listHref, onSaved, onDeleted }: {
+function PostContent({ post, member, listHref, inquiryHref, onSaved, onDeleted }: {
   post: PostDetail;
   member: Member | null;
   listHref: string;
+  inquiryHref: string;
   onSaved: (id: number) => void;
   onDeleted: () => void;
 }) {
@@ -399,7 +417,7 @@ function PostContent({ post, member, listHref, onSaved, onDeleted }: {
         {favoriteError && <p role="alert">{favoriteError}</p>}
       </div>}
       {member && !post.canManage && (
-        <a className="button" href={`#/inquiries/new/${post.id}`}>대화 신청</a>
+        <a className="button" href={inquiryHref}>대화 신청</a>
       )}
       {member && post.canManage && <section className="manage-post" aria-label="게시글 관리">
         {activeReservation ? <p><a href={'#/inquiries/' + post.reservationRoomId}>예약한 대화로 이동</a></p>

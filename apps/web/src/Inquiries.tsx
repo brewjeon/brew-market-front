@@ -47,7 +47,7 @@ export function InquiryForm({ send, label }: { send: (content: string) => Promis
   );
 }
 
-export function NewInquiry({ post }: { post: { id: number; title: string } }) {
+export function NewInquiry({ post, postHref }: { post: { id: number; title: string }; postHref: string }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -74,7 +74,7 @@ export function NewInquiry({ post }: { post: { id: number; title: string } }) {
 
   return (
     <section className="detail inquiry-panel">
-      <a href={'#/posts/' + postId}>← 게시글</a>
+      <a href={postHref}>← 게시글</a>
       <h1>{post.title}</h1>
       {error ? (
         <>
