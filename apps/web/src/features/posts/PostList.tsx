@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatPrice, statusLabel } from '../../posts';
 import type { PostSummary } from '../../posts';
 import { fetchNeighborhoods, fetchPostPage } from './postListApi';
@@ -38,7 +38,8 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
   const [pageCount, setPageCount] = useState(0);
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [failedLoad, setFailedLoad] = useState<{ cursor: PostPage | null; targetPageCount: number } | null>(null);
+  const [refreshRequested, setRefreshRequested] = useState(false);
 
   const pending = useRef(false);
   const request = useRef<AbortController | null>(null);
@@ -56,7 +57,7 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
     onSearchChange?.(nextParams.toString());
   }
 
-  async function load(cursor: PostPage | null, targetPageCount = 1) {
+  const load = useCallback(async (cursor: PostPage | null, targetPageCount = 1) => {
     if (pending.current) {
       return;
     }
@@ -66,7 +67,7 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
     request.current = controller;
 
     setLoading(true);
-    setError('');
+    setFailedLoad(null);
 
     try {
       const items: PostSummary[] = [];
@@ -95,7 +96,7 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
       setPageCount((previous) => cursor ? previous + fetchedPages : fetchedPages);
     } catch {
       if (!controller.signal.aborted) {
-        setError('목록을 불러오지 못했습니다. 다시 시도해 주세요.');
+        setFailedLoad({ cursor, targetPageCount });
       }
     } finally {
       if (request.current === controller) {
@@ -106,7 +107,7 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
         }
       }
     }
-  }
+  }, [keyword, mine, neighborhoodId, forSaleOnly]);
 
   useEffect(() => {
     if (mine) return;
@@ -135,14 +136,32 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
       request.current?.abort();
       pending.current = false;
     };
-  }, [keyword, mine, neighborhoodId, forSaleOnly, returnPosition]);
+  }, [load, returnPosition]);
+
+  useEffect(() => {
+    if (mine) return;
+
+    function onVisibilityChange() {
+      setRefreshRequested(document.visibilityState === 'visible');
+    }
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [mine]);
+
+  useEffect(() => {
+    if (!refreshRequested || loading || pending.current) return;
+
+    setRefreshRequested(false);
+    void load(null, pageCount || returnPosition?.pageCount);
+  }, [refreshRequested, loading, load, pageCount, returnPosition]);
 
   useLayoutEffect(() => {
-    if (!returnPosition || loading || error || pageCount === 0 || restoredPosition.current === returnPosition) return;
+    if (!returnPosition || loading || failedLoad || pageCount === 0 || restoredPosition.current === returnPosition) return;
 
     restoredPosition.current = returnPosition;
     document.getElementById(`post-list-item-${returnPosition.postId}`)?.scrollIntoView({ block: 'start' });
-  }, [returnPosition, loading, error, pageCount]);
+  }, [returnPosition, loading, failedLoad, pageCount]);
 
   const hasFilters = Boolean(keyword || (!mine && (neighborhoodId || forSaleOnly)));
 
@@ -207,7 +226,7 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
         {keyword ? `‘${keyword}’ · ` : ''}최신순 · {posts.length}개 표시
       </p>
 
-      {posts.length === 0 && !loading && !error ? (
+      {posts.length === 0 && !loading && !failedLoad ? (
         <section className="notice">
           <h3>{hasFilters ? '조건에 맞는 게시글이 없어요' : '아직 게시글이 없어요'}</h3>
           <p>
@@ -242,16 +261,23 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
       )}
 
       {loading && <p role="status">게시글을 불러오고 있습니다.</p>}
-      {error && <p role="alert" className="error-message">{error}</p>}
-      {!loading && (error || page?.hasNext) && (
+      {failedLoad && <p role="alert" className="error-message">목록을 불러오지 못했습니다. 다시 시도해 주세요.</p>}
+      {!loading && (failedLoad || page?.hasNext) && (
         <div className="load-more">
-          <button onClick={() => void load(page, page ? 1 : returnPosition?.pageCount)}>
-            {error ? '다시 시도' : '더 보기'}
+          <button onClick={() => {
+            if (failedLoad) {
+              void load(failedLoad.cursor, failedLoad.targetPageCount);
+              return;
+            }
+
+            void load(page);
+          }}>
+            {failedLoad ? '다시 시도' : '더 보기'}
           </button>
         </div>
       )}
 
-      {!loading && page && !page.hasNext && posts.length > 0 && (
+      {!loading && !failedLoad && page && !page.hasNext && posts.length > 0 && (
         <p className="hint">모든 게시글을 확인했습니다.</p>
       )}
     </>
