@@ -417,7 +417,7 @@ function PostContent({ post, member, listHref, inquiryHref, onSaved, onDeleted }
         {favoriteError && <p role="alert">{favoriteError}</p>}
       </div>}
       {member && !post.canManage && (
-        <PostInquiryLink postId={post.id} inquiryHref={inquiryHref} />
+        <PostInquiryLink postId={post.id} postStatus={post.status} inquiryHref={inquiryHref} />
       )}
       {member && post.canManage && <section className="manage-post" aria-label="게시글 관리">
         {activeReservation ? <p><a href={'#/inquiries/' + post.reservationRoomId}>예약한 대화로 이동</a></p>
