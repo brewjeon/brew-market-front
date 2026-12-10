@@ -4,9 +4,11 @@ import type { FormEvent } from 'react';
 import { mutate } from './account';
 import { readInquiry as read, readInquiryRoomForPost } from './inquiryApi';
 import type { Room, RoomPage } from './inquiryApi';
+import type { PostDetail, PostStatus } from './posts';
 import InquiryReservation from './InquiryReservation';
 
 type Message = { id: number; senderId: number; content: string; kind?: 'TEXT' | 'SYSTEM' };
+const closedPostMessage = '거래가 완료된 게시글에는 새 문의를 보낼 수 없습니다.';
 
 export function InquiryForm({ send, label }: { send: (content: string) => Promise<void>; label: string }) {
   const [content, setContent] = useState('');
@@ -47,7 +49,11 @@ export function InquiryForm({ send, label }: { send: (content: string) => Promis
   );
 }
 
-export function PostInquiryLink({ postId, inquiryHref }: { postId: number; inquiryHref: string }) {
+export function PostInquiryLink({ postId, postStatus, inquiryHref }: {
+  postId: number;
+  postStatus: PostStatus;
+  inquiryHref: string;
+}) {
   const [roomId, setRoomId] = useState<number | null | undefined>(undefined);
 
   useEffect(() => {
@@ -68,10 +74,17 @@ export function PostInquiryLink({ postId, inquiryHref }: { postId: number; inqui
     return <a className="button" href={`#/inquiries/${roomId}`}>대화 이어가기</a>;
   }
 
+  if (roomId === null && postStatus === 'COMPLETED') {
+    return <p className="hint">{closedPostMessage}</p>;
+  }
+
   return <a className="button" href={inquiryHref}>{roomId === null ? '대화 신청' : '대화하기'}</a>;
 }
 
-export function NewInquiry({ post, postHref }: { post: { id: number; title: string }; postHref: string }) {
+export function NewInquiry({ post, postHref }: {
+  post: Pick<PostDetail, 'id' | 'title' | 'status'>;
+  postHref: string;
+}) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -108,6 +121,8 @@ export function NewInquiry({ post, postHref }: { post: { id: number; title: stri
             setAttempt((value) => value + 1);
           }}>다시 시도</button>
         </>
+      ) : ready && post.status === 'COMPLETED' ? (
+        <p className="hint">{closedPostMessage}</p>
       ) : ready ? (
         <>
           <p className="inquiry-empty">판매자에게 첫 메시지를 보내보세요.</p>
