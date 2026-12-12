@@ -68,14 +68,21 @@ export default function App() {
     ? `${member.userId}-${state.data.post.id}`
     : '';
 
-  function updateInquiryDraft(content: string, submittedContent?: string) {
-    setInquiryDrafts((current) => {
-      if (submittedContent !== undefined && current[inquiryDraftKey] !== submittedContent) return current;
+  function inquiryDraftFor(key: string) {
+    return {
+      content: inquiryDrafts[key] ?? '',
+      onChange: (content: string, submittedContent?: string) => updateInquiryDraft(key, content, submittedContent),
+    };
+  }
 
-      if (content) return { ...current, [inquiryDraftKey]: content };
+  function updateInquiryDraft(key: string, content: string, submittedContent?: string) {
+    setInquiryDrafts((current) => {
+      if (submittedContent !== undefined && current[key] !== submittedContent) return current;
+
+      if (content) return { ...current, [key]: content };
 
       const next = { ...current };
-      delete next[inquiryDraftKey];
+      delete next[key];
       return next;
     });
   }
@@ -323,14 +330,16 @@ export default function App() {
               : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 내 동네를 관리할 수 있습니다.'}</p>
           : state.data.kind === 'inquiries'
             ? member
-              ? <Inquiries key={`${member.userId}-${state.data.roomId ?? 'list'}`} roomId={state.data.roomId} userId={member.userId} />
+              ? <Inquiries key={`${member.userId}-${state.data.roomId ?? 'list'}`}
+                  roomId={state.data.roomId} userId={member.userId}
+                  draft={state.data.roomId ? inquiryDraftFor(`room-${member.userId}-${state.data.roomId}`) : undefined} />
               : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 내 대화를 볼 수 있습니다.'}</p>
             : state.data.kind === 'new-inquiry'
               ? member
                 ? state.data.post.canManage
                   ? <p>내 게시글에는 거래 문의를 보낼 수 없습니다.</p>
                   : <NewInquiry key={inquiryDraftKey} post={state.data.post}
-                      draft={{ content: inquiryDrafts[inquiryDraftKey] ?? '', onChange: updateInquiryDraft }}
+                      draft={inquiryDraftFor(`post-${inquiryDraftKey}`)}
                       postHref={`#/posts/${state.data.post.id}${searchSuffix}`} />
                 : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 거래 문의를 보낼 수 있습니다.'}</p>
             : <PostContent key={`${state.data.post.id}-${retry}-${member?.userId ?? 'guest'}`}

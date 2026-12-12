@@ -152,7 +152,11 @@ export function NewInquiry({ post, postHref, draft }: {
   );
 }
 
-export default function Inquiries({ roomId, userId }: { roomId?: string; userId: number }) {
+export default function Inquiries({ roomId, userId, draft }: {
+  roomId?: string;
+  userId: number;
+  draft?: InquiryDraft;
+}) {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [next, setNext] = useState<number | null>(null);
   const [unreadRoomCount, setUnreadRoomCount] = useState(0);
@@ -497,7 +501,7 @@ export default function Inquiries({ roomId, userId }: { roomId?: string; userId:
               </li>
             );
           })}</ul>
-          {!error && !loading && <InquiryForm label="보내기" send={async (content) => {
+          {!error && !loading && <InquiryForm label="보내기" draft={draft} send={async (content) => {
             await mutate('/inquiries/' + roomId + '/messages', 'POST', { content });
           }} />}
         </>
