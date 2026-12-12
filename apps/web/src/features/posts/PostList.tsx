@@ -43,6 +43,7 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
 
   const pending = useRef(false);
   const request = useRef<AbortController | null>(null);
+  const loadMoreRegion = useRef<HTMLDivElement>(null);
   const restoredPosition = useRef<PostListPosition | null>(null);
 
   function updateFilter(name: string, value: string) {
@@ -156,6 +157,29 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
     void load(null, pageCount || returnPosition?.pageCount);
   }, [refreshRequested, loading, load, pageCount, returnPosition]);
 
+  useEffect(() => {
+    const region = loadMoreRegion.current;
+
+    if (mine || !region || !page?.hasNext || loading || failedLoad || refreshRequested
+      || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+
+    let observing = true;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (observing && entry?.isIntersecting && document.visibilityState === 'visible') {
+        void load(page);
+      }
+    }, { rootMargin: '0px 0px 160px 0px' });
+
+    observer.observe(region);
+
+    return () => {
+      observing = false;
+      observer.disconnect();
+    };
+  }, [mine, page, loading, failedLoad, refreshRequested, load]);
+
   useLayoutEffect(() => {
     if (!returnPosition || loading || failedLoad || pageCount === 0 || restoredPosition.current === returnPosition) return;
 
@@ -263,7 +287,7 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
       {loading && <p role="status">게시글을 불러오고 있습니다.</p>}
       {failedLoad && <p role="alert" className="error-message">목록을 불러오지 못했습니다. 다시 시도해 주세요.</p>}
       {!loading && (failedLoad || page?.hasNext) && (
-        <div className="load-more">
+        <div className="load-more" ref={loadMoreRegion}>
           <button onClick={() => {
             if (failedLoad) {
               void load(failedLoad.cursor, failedLoad.targetPageCount);
