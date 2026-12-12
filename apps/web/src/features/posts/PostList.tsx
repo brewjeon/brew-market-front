@@ -4,6 +4,7 @@ import type { PostSummary } from '../../posts';
 import { fetchNeighborhoods, fetchPostPage } from './postListApi';
 import type { NeighborhoodFilterOption, PostPage, PostSort } from './postListApi';
 import PostImage from '../../PostImage';
+import SavedPostSearches from './SavedPostSearches';
 
 const sortLabels: Record<PostSort, string> = {
   NEWEST: '최신순',
@@ -48,6 +49,14 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
   const minPrice = validRange ? requestedMin : '';
   const maxPrice = validRange ? requestedMax : '';
 
+  const activeSearch = new URLSearchParams();
+  if (keyword) activeSearch.set('keyword', keyword);
+  if (neighborhoodId) activeSearch.set('neighborhoodId', neighborhoodId);
+  if (forSaleOnly) activeSearch.set('forSaleOnly', 'true');
+  if (minPrice) activeSearch.set('minPrice', minPrice);
+  if (maxPrice) activeSearch.set('maxPrice', maxPrice);
+  if (sort !== 'NEWEST') activeSearch.set('sort', sort);
+
   const [input, setInput] = useState(keyword);
   const [minInput, setMinInput] = useState(minPrice);
   const [maxInput, setMaxInput] = useState(maxPrice);
@@ -78,6 +87,27 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
     }
 
     onSearchChange?.(nextParams.toString());
+  }
+
+  function describeSavedSearch(value: string) {
+    const savedParams = new URLSearchParams(value);
+    const savedKeyword = savedParams.get('keyword');
+    const savedNeighborhood = savedParams.get('neighborhoodId');
+    const savedMin = readPrice(savedParams.get('minPrice') ?? '');
+    const savedMax = readPrice(savedParams.get('maxPrice') ?? '');
+    const savedSort = savedParams.get('sort');
+    const labels: string[] = [];
+
+    if (savedKeyword) labels.push(savedKeyword);
+    if (savedNeighborhood) {
+      labels.push(neighborhoods.find(({ id }) => String(id) === savedNeighborhood)?.name ?? '선택한 동네');
+    }
+    if (savedParams.get('forSaleOnly') === 'true') labels.push('판매 중만');
+    if (savedMin) labels.push(BigInt(savedMin).toLocaleString('ko-KR') + '원 이상');
+    if (savedMax) labels.push(BigInt(savedMax).toLocaleString('ko-KR') + '원 이하');
+    if (savedSort === 'PRICE_ASC' || savedSort === 'PRICE_DESC') labels.push(sortLabels[savedSort]);
+
+    return labels.join(' · ') || '저장한 검색';
   }
 
   function applyPriceRange() {
@@ -316,6 +346,10 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
           <button type="submit">가격 적용</button>
           {priceError && <p role="alert">{priceError}</p>}
         </form>
+      )}
+      {!mine && onSearchChange && (
+        <SavedPostSearches currentSearch={activeSearch.toString()}
+          describe={describeSavedSearch} onSelect={onSearchChange} />
       )}
       {!mine && neighborhoodError && <p role="alert">동네 목록을 불러오지 못했습니다.</p>}
 
