@@ -22,6 +22,7 @@ type LoadState =
 
 type Theme = 'light' | 'dark';
 const themeStorageKey = 'brew-market-theme';
+const inquiryDraftStorageKey = 'brew-market-inquiry-drafts';
 
 function readTheme(): Theme {
   try {
@@ -33,6 +34,22 @@ function readTheme(): Theme {
 
 function getRoutePath(route: string) {
   return route.split('?', 1)[0];
+}
+
+function readInquiryDrafts(): Record<string, string> {
+  try {
+    const saved = window.sessionStorage.getItem(inquiryDraftStorageKey);
+    if (!saved) return {};
+
+    const parsed: unknown = JSON.parse(saved);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+
+    return Object.fromEntries(Object.entries(parsed).filter(([key, value]) =>
+      /^(room|post)-[1-9]\d*-[1-9]\d*$/.test(key) && typeof value === 'string',
+    ));
+  } catch {
+    return {};
+  }
 }
 
 function newInquiryHref(postId: number, searchSuffix: string) {
@@ -51,7 +68,7 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [selectedDraft, setSelectedDraft] = useState<PostDraft | null>(null);
-  const [inquiryDrafts, setInquiryDrafts] = useState<Record<string, string>>({});
+  const [inquiryDrafts, setInquiryDrafts] = useState(readInquiryDrafts);
   const [returnPosition, setReturnPosition] = useState<PostListPosition | null>(null);
   const listVisit = useRef<{
     listRoute: string;
@@ -110,6 +127,18 @@ export default function App() {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  useLayoutEffect(() => {
+    try {
+      if (Object.keys(inquiryDrafts).length === 0) {
+        window.sessionStorage.removeItem(inquiryDraftStorageKey);
+      } else {
+        window.sessionStorage.setItem(inquiryDraftStorageKey, JSON.stringify(inquiryDrafts));
+      }
+    } catch {
+      // 저장소에 접근할 수 없어도 현재 화면에서는 기존 상태를 사용한다.
+    }
+  }, [inquiryDrafts]);
 
   function selectTheme(nextTheme: Theme) {
     setTheme(nextTheme);
