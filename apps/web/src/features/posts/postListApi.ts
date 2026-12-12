@@ -6,6 +6,15 @@ export interface PostPage {
   hasNext: boolean;
   nextCreatedAt: string | null;
   nextId: number | null;
+  nextPrice?: string | null;
+}
+
+export type PostSort = 'NEWEST' | 'PRICE_ASC' | 'PRICE_DESC';
+
+export interface PostPriceSearch {
+  minPrice: string;
+  maxPrice: string;
+  sort: PostSort;
 }
 
 export interface NeighborhoodFilterOption {
@@ -22,6 +31,7 @@ export async function fetchNeighborhoods(signal: AbortSignal): Promise<Neighborh
 export async function fetchPostPage(
   cursor: PostPage | null, signal: AbortSignal, keyword = '', mine = false, neighborhoodId = '',
   forSaleOnly = false,
+  priceSearch?: PostPriceSearch,
 ): Promise<PostPage> {
   const query = new URLSearchParams();
   if (!mine) query.set('paged', 'true');
@@ -29,10 +39,19 @@ export async function fetchPostPage(
   if (keyword) query.set('keyword', keyword);
   if (!mine && neighborhoodId) query.set('neighborhoodId', neighborhoodId);
   if (!mine && forSaleOnly) query.set('forSaleOnly', 'true');
+  if (!mine && priceSearch) {
+    if (priceSearch.minPrice) query.set('minPrice', priceSearch.minPrice);
+    if (priceSearch.maxPrice) query.set('maxPrice', priceSearch.maxPrice);
+    if (priceSearch.sort !== 'NEWEST') query.set('sort', priceSearch.sort);
+  }
 
   if (cursor?.nextCreatedAt && cursor.nextId !== null) {
     query.set('beforeTime', cursor.nextCreatedAt);
     query.set('beforeId', String(cursor.nextId));
+
+    if (!mine && priceSearch && priceSearch.sort !== 'NEWEST' && cursor.nextPrice != null) {
+      query.set('beforePrice', cursor.nextPrice);
+    }
   }
 
   const path = mine ? '/api/posts/mine' : '/api/posts';

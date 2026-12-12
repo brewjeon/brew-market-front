@@ -2,8 +2,20 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { formatPrice, statusLabel } from '../../posts';
 import type { PostSummary } from '../../posts';
 import { fetchNeighborhoods, fetchPostPage } from './postListApi';
-import type { NeighborhoodFilterOption, PostPage } from './postListApi';
+import type { NeighborhoodFilterOption, PostPage, PostSort } from './postListApi';
 import PostImage from '../../PostImage';
+
+const sortLabels: Record<PostSort, string> = {
+  NEWEST: '최신순',
+  PRICE_ASC: '낮은 가격순',
+  PRICE_DESC: '높은 가격순',
+};
+
+function readPrice(value: string) {
+  return /^\d{1,19}$/.test(value) && BigInt(value) <= BigInt('9223372036854775807')
+    ? BigInt(value).toString()
+    : '';
+}
 
 export interface PostListPosition {
   postId: number;
@@ -28,8 +40,18 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
     ? requestedNeighborhoodId
     : '';
   const forSaleOnly = params.get('forSaleOnly') === 'true';
+  const selectedSort = params.get('sort');
+  const sort = selectedSort === 'PRICE_ASC' || selectedSort === 'PRICE_DESC' ? selectedSort : 'NEWEST';
+  const requestedMin = readPrice(params.get('minPrice') ?? '');
+  const requestedMax = readPrice(params.get('maxPrice') ?? '');
+  const validRange = !requestedMin || !requestedMax || BigInt(requestedMin) <= BigInt(requestedMax);
+  const minPrice = validRange ? requestedMin : '';
+  const maxPrice = validRange ? requestedMax : '';
 
   const [input, setInput] = useState(keyword);
+  const [minInput, setMinInput] = useState(minPrice);
+  const [maxInput, setMaxInput] = useState(maxPrice);
+  const [priceError, setPriceError] = useState('');
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodFilterOption[]>([]);
   const [neighborhoodError, setNeighborhoodError] = useState(false);
 
@@ -58,6 +80,28 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
     onSearchChange?.(nextParams.toString());
   }
 
+  function applyPriceRange() {
+    const min = readPrice(minInput.trim());
+    const max = readPrice(maxInput.trim());
+
+    if ((minInput.trim() && !min) || (maxInput.trim() && !max)
+      || (min && max && BigInt(min) > BigInt(max))) {
+      setPriceError('최소·최대 가격을 확인해 주세요.');
+      return;
+    }
+
+    const nextParams = new URLSearchParams(search);
+    nextParams.delete('minPrice');
+    nextParams.delete('maxPrice');
+    if (min) nextParams.set('minPrice', min);
+    if (max) nextParams.set('maxPrice', max);
+
+    setPriceError('');
+    setMinInput(min);
+    setMaxInput(max);
+    onSearchChange?.(nextParams.toString());
+  }
+
   const load = useCallback(async (cursor: PostPage | null, targetPageCount = 1) => {
     if (pending.current) {
       return;
@@ -76,7 +120,8 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
       let fetchedPages = 0;
 
       do {
-        next = await fetchPostPage(next, controller.signal, keyword, mine, neighborhoodId, forSaleOnly);
+        next = await fetchPostPage(next, controller.signal, keyword, mine, neighborhoodId, forSaleOnly,
+          { minPrice, maxPrice, sort });
 
         if (controller.signal.aborted) return;
 
@@ -108,7 +153,7 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
         }
       }
     }
-  }, [keyword, mine, neighborhoodId, forSaleOnly]);
+  }, [keyword, mine, neighborhoodId, forSaleOnly, minPrice, maxPrice, sort]);
 
   useEffect(() => {
     if (mine) return;
@@ -125,6 +170,12 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
   useEffect(() => {
     setInput(keyword);
   }, [keyword]);
+
+  useEffect(() => {
+    setMinInput(minPrice);
+    setMaxInput(maxPrice);
+    setPriceError('');
+  }, [minPrice, maxPrice]);
 
   useEffect(() => {
     setPosts([]);
@@ -187,7 +238,7 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
     document.getElementById(`post-list-item-${returnPosition.postId}`)?.scrollIntoView({ block: 'start' });
   }, [returnPosition, loading, failedLoad, pageCount]);
 
-  const hasFilters = Boolean(keyword || (!mine && (neighborhoodId || forSaleOnly)));
+  const hasFilters = Boolean(keyword || (!mine && (neighborhoodId || forSaleOnly || minPrice || maxPrice)));
 
   return (
     <>
@@ -242,12 +293,34 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
               onChange={(event) => updateFilter('forSaleOnly', event.target.checked ? 'true' : '')} />
             판매 중만 보기
           </label>
+          <label className="neighborhood-filter">
+            정렬
+            <select value={sort} onChange={(event) => updateFilter('sort',
+              event.target.value === 'NEWEST' ? '' : event.target.value)}>
+              <option value="NEWEST">최신순</option>
+              <option value="PRICE_ASC">낮은 가격순</option>
+              <option value="PRICE_DESC">높은 가격순</option>
+            </select>
+          </label>
         </div>
+      )}
+      {!mine && (
+        <form className="post-list-filters" aria-label="가격 필터" onSubmit={(event) => {
+          event.preventDefault();
+          applyPriceRange();
+        }}>
+          <label>최소 가격 (원) <input className="post-price-input" inputMode="numeric" maxLength={19}
+            value={minInput} onChange={(event) => setMinInput(event.target.value)} /></label>
+          <label>최대 가격 (원) <input className="post-price-input" inputMode="numeric" maxLength={19}
+            value={maxInput} onChange={(event) => setMaxInput(event.target.value)} /></label>
+          <button type="submit">가격 적용</button>
+          {priceError && <p role="alert">{priceError}</p>}
+        </form>
       )}
       {!mine && neighborhoodError && <p role="alert">동네 목록을 불러오지 못했습니다.</p>}
 
       <p className="hint">
-        {keyword ? `‘${keyword}’ · ` : ''}최신순 · {posts.length}개 표시
+        {keyword ? `‘${keyword}’ · ` : ''}{sortLabels[sort]} · {posts.length}개 표시
       </p>
 
       {posts.length === 0 && !loading && !failedLoad ? (
@@ -256,6 +329,7 @@ export default function PostList({ mine = false, search = '', onSearchChange, re
           <p>
             {mine ? '내가 게시한 글이 여기에 표시됩니다.'
               : forSaleOnly ? '판매 중 필터를 끄거나 검색 조건을 바꿔보세요.'
+              : minPrice || maxPrice ? '가격 범위를 바꿔보세요.'
               : neighborhoodId ? '다른 동네나 전체 동네로 찾아보세요.'
               : keyword ? '다른 검색어로 찾아보세요.'
               : '새로운 물건이 등록되면 여기에 표시됩니다.'}
