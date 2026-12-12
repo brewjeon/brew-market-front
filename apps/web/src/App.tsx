@@ -51,6 +51,7 @@ export default function App() {
   const [creating, setCreating] = useState(false);
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [selectedDraft, setSelectedDraft] = useState<PostDraft | null>(null);
+  const [inquiryDrafts, setInquiryDrafts] = useState<Record<string, string>>({});
   const [returnPosition, setReturnPosition] = useState<PostListPosition | null>(null);
   const listVisit = useRef<{
     listRoute: string;
@@ -63,6 +64,21 @@ export default function App() {
   const postSearch = route.slice(routePath.length + 1);
   const searchSuffix = postSearch ? `?${postSearch}` : '';
   const postListHref = `#/${searchSuffix}`;
+  const inquiryDraftKey = member && state.kind === 'ready' && state.data.kind === 'new-inquiry'
+    ? `${member.userId}-${state.data.post.id}`
+    : '';
+
+  function updateInquiryDraft(content: string, submittedContent?: string) {
+    setInquiryDrafts((current) => {
+      if (submittedContent !== undefined && current[inquiryDraftKey] !== submittedContent) return current;
+
+      if (content) return { ...current, [inquiryDraftKey]: content };
+
+      const next = { ...current };
+      delete next[inquiryDraftKey];
+      return next;
+    });
+  }
 
   function updatePostSearch(search: string) {
     const nextRoute = search ? `#/?${search}` : '#/';
@@ -118,6 +134,7 @@ export default function App() {
     try {
       await mutate('/logout', 'POST');
       setMember(null);
+      setInquiryDrafts({});
       setCreating(false);
       setDraftsOpen(false);
       setSelectedDraft(null);
@@ -312,7 +329,8 @@ export default function App() {
               ? member
                 ? state.data.post.canManage
                   ? <p>내 게시글에는 거래 문의를 보낼 수 없습니다.</p>
-                  : <NewInquiry key={`${member.userId}-${state.data.post.id}`} post={state.data.post}
+                  : <NewInquiry key={inquiryDraftKey} post={state.data.post}
+                      draft={{ content: inquiryDrafts[inquiryDraftKey] ?? '', onChange: updateInquiryDraft }}
                       postHref={`#/posts/${state.data.post.id}${searchSuffix}`} />
                 : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 거래 문의를 보낼 수 있습니다.'}</p>
             : <PostContent key={`${state.data.post.id}-${retry}-${member?.userId ?? 'guest'}`}

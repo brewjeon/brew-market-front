@@ -10,8 +10,19 @@ import InquiryReservation from './InquiryReservation';
 type Message = { id: number; senderId: number; content: string; kind?: 'TEXT' | 'SYSTEM' };
 const closedPostMessage = '거래가 완료된 게시글에는 새 문의를 보낼 수 없습니다.';
 
-export function InquiryForm({ send, label }: { send: (content: string) => Promise<void>; label: string }) {
-  const [content, setContent] = useState('');
+type InquiryDraft = {
+  content: string;
+  onChange: (content: string, submittedContent?: string) => void;
+};
+
+export function InquiryForm({ send, label, draft }: {
+  send: (content: string) => Promise<void>;
+  label: string;
+  draft?: InquiryDraft;
+}) {
+  const [localContent, setLocalContent] = useState('');
+  const content = draft?.content ?? localContent;
+  const setContent = draft?.onChange ?? setLocalContent;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const submitting = useRef(false);
@@ -27,7 +38,11 @@ export function InquiryForm({ send, label }: { send: (content: string) => Promis
 
     try {
       await send(content);
-      setContent('');
+      if (draft) {
+        draft.onChange('', content);
+      } else {
+        setLocalContent('');
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '메시지를 보내지 못했습니다.');
     } finally {
@@ -81,9 +96,10 @@ export function PostInquiryLink({ postId, postStatus, inquiryHref }: {
   return <a className="button" href={inquiryHref}>{roomId === null ? '대화 신청' : '대화하기'}</a>;
 }
 
-export function NewInquiry({ post, postHref }: {
+export function NewInquiry({ post, postHref, draft }: {
   post: Pick<PostDetail, 'id' | 'title' | 'status'>;
   postHref: string;
+  draft: InquiryDraft;
 }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
@@ -126,7 +142,7 @@ export function NewInquiry({ post, postHref }: {
       ) : ready ? (
         <>
           <p className="inquiry-empty">판매자에게 첫 메시지를 보내보세요.</p>
-          <InquiryForm label="보내기" send={async (content) => {
+          <InquiryForm label="보내기" draft={draft} send={async (content) => {
             const result = await mutate<{ roomId: number }>('/inquiries', 'POST', { postId, content });
             window.location.replace('#/inquiries/' + result.roomId);
           }} />
