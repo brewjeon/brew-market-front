@@ -1,13 +1,6 @@
 import { useState } from 'react';
 import { mutate } from './account';
-
-const reasons = [
-  ['FRAUD', '사기 또는 허위 정보'],
-  ['ABUSE', '욕설 또는 괴롭힘'],
-  ['PROHIBITED_ITEM', '거래 금지 물품'],
-  ['SPAM', '광고 또는 도배'],
-  ['OTHER', '기타'],
-];
+import { reportReasons } from './reportReasons';
 
 export default function ReportForm({ targetType, targetId }: {
   targetType: 'POST' | 'ROOM';
@@ -20,7 +13,7 @@ export default function ReportForm({ targetType, targetId }: {
   const [error, setError] = useState(false);
   const targetLabel = targetType === 'POST' ? '게시글 신고' : '대화방 신고';
 
-  if (received) return <p role="status">신고가 접수되었습니다.</p>;
+  if (received) return <p role="status">신고가 접수되었습니다. <a href="#/my-reports">내 신고 보기</a></p>;
 
   if (!open) {
     return <button type="button" className="secondary" onClick={() => setOpen(true)}>{targetLabel}</button>;
@@ -46,7 +39,7 @@ export default function ReportForm({ targetType, targetId }: {
       <label>신고 사유
         <select value={reason} onChange={(event) => setReason(event.target.value)} required disabled={sending}>
           <option value="">사유를 선택하세요</option>
-          {reasons.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {Object.entries(reportReasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
       <button type="submit" disabled={!reason || sending}>{sending ? '접수 중…' : '신고 제출'}</button>
