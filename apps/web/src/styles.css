@@ -195,6 +195,7 @@ footer { border-top: 1px solid var(--edge); padding: 28px; text-align: center; f
 .report-form label { display: grid; gap: 4px; }
 .report-form select { padding: 8px; border-radius: 8px; font: inherit; }
 .report-form [role="alert"] { flex-basis: 100%; }
+.report-history { display: grid; gap: 8px; list-style: none; padding: 0; }
 .post-price-input { width: 10ch; padding: 8px; border: 1px solid var(--field-border); border-radius: 8px; font: inherit; }
 .saved-post-searches { margin-block: 12px; }
 .saved-post-searches ul { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 0; list-style: none; }
