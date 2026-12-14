@@ -192,6 +192,10 @@ footer { border-top: 1px solid var(--edge); padding: 28px; text-align: center; f
 .search-form { display: flex; gap: 8px; align-items: center; }
 .post-list-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .post-price-input { width: 10ch; padding: 8px; border: 1px solid var(--field-border); border-radius: 8px; font: inherit; }
+.saved-post-searches { margin-block: 12px; }
+.saved-post-searches ul { display: flex; flex-wrap: wrap; gap: 8px 12px; padding: 0; list-style: none; }
+.saved-post-searches li { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.saved-post-searches button { overflow-wrap: anywhere; }
 .neighborhood-filter { display: flex; gap: 8px; align-items: center; }
 .neighborhood-filter select { padding: 8px; border: 1px solid var(--field-border); border-radius: 8px; font: inherit; }
 .for-sale-filter { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
