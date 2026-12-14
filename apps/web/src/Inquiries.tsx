@@ -6,6 +6,7 @@ import { readInquiry as read, readInquiryRoomForPost } from './inquiryApi';
 import type { Room, RoomPage } from './inquiryApi';
 import type { PostDetail, PostStatus } from './posts';
 import InquiryReservation from './InquiryReservation';
+import ReportForm from './ReportForm';
 
 type Message = { id: number; senderId: number; content: string; kind?: 'TEXT' | 'SYSTEM' };
 const closedPostMessage = '거래가 완료된 게시글에는 새 문의를 보낼 수 없습니다.';
@@ -479,6 +480,7 @@ export default function Inquiries({ roomId, userId, draft }: {
       {roomId ? (
         <>
           <InquiryReservation key={roomId} roomId={roomId} update={reservationUpdate + refresh} />
+          {!error && !loading && <ReportForm targetType="ROOM" targetId={roomId} />}
           <ul ref={messageList} className="inquiry-messages">{messages.map((message) => {
             const own = message.senderId === userId;
             const receivedMessageId = own ? undefined : message.id;

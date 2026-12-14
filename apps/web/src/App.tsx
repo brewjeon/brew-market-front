@@ -12,6 +12,7 @@ import Inquiries, { NewInquiry, PostInquiryLink } from './Inquiries';
 import InquiryNotifications from './InquiryNotifications';
 import FavoriteList from './FavoriteList';
 import MyNeighborhoods from './MyNeighborhoods';
+import ReportForm from './ReportForm';
 
 type PageData = { kind: 'list' } | { kind: 'mine' } | { kind: 'favorites' } | { kind: 'neighborhoods' } | { kind: 'detail'; post: PostDetail }
   | { kind: 'inquiries'; roomId?: string } | { kind: 'new-inquiry'; post: PostDetail };
@@ -475,6 +476,7 @@ function PostContent({ post, member, listHref, inquiryHref, onSaved, onDeleted }
       {member && !post.canManage && (
         <PostInquiryLink postId={post.id} postStatus={post.status} inquiryHref={inquiryHref} />
       )}
+      {member && !post.canManage && <ReportForm targetType="POST" targetId={post.id} />}
       {member && post.canManage && <section className="manage-post" aria-label="게시글 관리">
         {activeReservation ? <p><a href={'#/inquiries/' + post.reservationRoomId}>예약한 대화로 이동</a></p>
           : !completed ? <fieldset disabled={changingStatus || deleting} className="status-controls">
