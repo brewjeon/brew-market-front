@@ -15,7 +15,8 @@ import MyNeighborhoods from './MyNeighborhoods';
 import ReportForm from './ReportForm';
 import MyReports from './MyReports';
 
-type PageData = { kind: 'list' } | { kind: 'mine' } | { kind: 'favorites' } | { kind: 'reports' } | { kind: 'neighborhoods' } | { kind: 'detail'; post: PostDetail }
+type PageData = { kind: 'list' } | { kind: 'mine' } | { kind: 'favorites' } | { kind: 'reports' }
+  | { kind: 'report-queue' } | { kind: 'neighborhoods' } | { kind: 'detail'; post: PostDetail }
   | { kind: 'inquiries'; roomId?: string } | { kind: 'new-inquiry'; post: PostDetail };
 type LoadState =
   | { kind: 'loading' }
@@ -243,6 +244,8 @@ export default function App() {
           data = { kind: 'favorites' };
         } else if (routePath === '#/my-reports') {
           data = { kind: 'reports' };
+        } else if (routePath === '#/report-queue') {
+          data = { kind: 'report-queue' };
         } else if (routePath === '#/my-neighborhoods') {
           data = { kind: 'neighborhoods' };
         } else if (match) {
@@ -320,6 +323,7 @@ export default function App() {
             <a href="#/my-posts" onClick={() => { setCreating(false); setDraftsOpen(false); }}>내 글</a>
             <a href="#/favorites" onClick={() => { setCreating(false); setDraftsOpen(false); }}>관심글</a>
             <a href="#/my-reports">내 신고</a>
+            {member.reportOperator && <a href="#/report-queue">운영자 신고함</a>}
             <a href="#/my-neighborhoods" onClick={() => { setCreating(false); setDraftsOpen(false); }}>내 동네</a>
             <InquiryNotifications key={member.userId} onNavigate={() => {
               setCreating(false);
@@ -362,6 +366,10 @@ export default function App() {
             ? member
               ? <MyReports key={member.userId} />
               : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 내 신고를 볼 수 있습니다.'}</p>
+          : state.data.kind === 'report-queue'
+            ? member?.reportOperator
+              ? <MyReports key={`operator-${member.userId}`} operator />
+              : <p>{authLoading ? '로그인 확인 중…' : '운영자 권한이 필요합니다.'}</p>
           : state.data.kind === 'neighborhoods'
             ? member
               ? <MyNeighborhoods key={member.userId} />

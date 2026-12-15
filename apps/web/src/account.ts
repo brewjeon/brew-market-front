@@ -1,4 +1,4 @@
-export interface Member { userId: number }
+export interface Member { userId: number; reportOperator?: boolean }
 
 export async function currentMember(): Promise<Member | null> {
   const response = await fetch('/api/auth/me');
