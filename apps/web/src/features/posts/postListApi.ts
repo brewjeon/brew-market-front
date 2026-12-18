@@ -56,7 +56,7 @@ export async function fetchPostPage(
 
   const path = mine ? '/api/posts/mine' : '/api/posts';
   const url = query.size > 0 ? `${path}?${query}` : path;
-  const response = await fetch(url, mine ? { signal, cache: 'no-store' } : { signal });
+  const response = await fetch(url, { signal, cache: 'no-store' });
 
   if (!response.ok) throw new ApiError(response.status);
 
