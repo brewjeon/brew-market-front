@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readInquiry } from './inquiryApi';
+import MeetingCalendarLink from './MeetingCalendarLink';
 
 type MeetingCursor = {
   meetingAt: string;
@@ -173,7 +174,7 @@ export default function MeetingList({ view, update }: { view: MeetingView; updat
         <ul className="meeting-list">
           {meetings.map((meeting) => (
             <li key={meeting.roomId}>
-              <a href={'#/inquiries/' + meeting.roomId}>
+              <a className="meeting-card" href={'#/inquiries/' + meeting.roomId}>
                 <time dateTime={meeting.meetingAt}>
                   {meetingDate.format(new Date(meeting.meetingAt))}
                 </time>
@@ -190,6 +191,8 @@ export default function MeetingList({ view, update }: { view: MeetingView; updat
                   </small>
                 )}
               </a>
+              {view === 'upcoming' && <MeetingCalendarLink roomId={meeting.roomId}
+                meetingAt={meeting.meetingAt} meetingPlace={meeting.meetingPlace} />}
             </li>
           ))}
         </ul>
