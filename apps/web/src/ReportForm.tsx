@@ -2,8 +2,14 @@ import { useState } from 'react';
 import { mutate } from './account';
 import { reportReasons } from './reportReasons';
 
+export const reportTargetLabels = {
+  POST: '게시글',
+  ROOM: '대화방',
+  MESSAGE: '메시지',
+};
+
 export default function ReportForm({ targetType, targetId }: {
-  targetType: 'POST' | 'ROOM';
+  targetType: keyof typeof reportTargetLabels;
   targetId: number | string;
 }) {
   const [open, setOpen] = useState(false);
@@ -11,7 +17,7 @@ export default function ReportForm({ targetType, targetId }: {
   const [sending, setSending] = useState(false);
   const [received, setReceived] = useState(false);
   const [error, setError] = useState(false);
-  const targetLabel = targetType === 'POST' ? '게시글 신고' : '대화방 신고';
+  const targetLabel = `${reportTargetLabels[targetType]} 신고`;
 
   if (received) return <p role="status">신고가 접수되었습니다. <a href="#/my-reports">내 신고 보기</a></p>;
 

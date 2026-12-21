@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { mutate } from './account';
 import { readInquiry } from './inquiryApi';
+import MeetingCalendarLink from './MeetingCalendarLink';
 
 type ReservationState = 'AVAILABLE' | 'RESERVED_HERE' | 'RESERVED_ELSEWHERE'
   | 'LEGACY_RESERVED' | 'COMPLETED_HERE' | 'COMPLETED' | 'UNAVAILABLE';
@@ -245,6 +246,9 @@ export default function InquiryReservation({ roomId, update }: { roomId: string;
             <dd>{reservation.meetingPlace}</dd>
           </div>
         </dl>
+      )}
+      {reservedHere && !editing && reservation.meetingAt && reservation.meetingPlace && (
+        <MeetingCalendarLink roomId={roomId} meetingAt={reservation.meetingAt} meetingPlace={reservation.meetingPlace} />
       )}
       {reservedHere && !editing && reservation.meetingAt && reservation.meetingPlace
         && reservation.meetingConfirmedByBuyer !== undefined && (
