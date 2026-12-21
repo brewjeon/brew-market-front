@@ -14,9 +14,10 @@ import FavoriteList from './FavoriteList';
 import MyNeighborhoods from './MyNeighborhoods';
 import ReportForm from './ReportForm';
 import MyReports from './MyReports';
+import BlockedMembers from './BlockedMembers';
 
 type PageData = { kind: 'list' } | { kind: 'mine' } | { kind: 'favorites' } | { kind: 'reports' }
-  | { kind: 'report-queue' } | { kind: 'neighborhoods' } | { kind: 'detail'; post: PostDetail }
+  | { kind: 'report-queue' } | { kind: 'blocked-members' } | { kind: 'neighborhoods' } | { kind: 'detail'; post: PostDetail }
   | { kind: 'inquiries'; roomId?: string } | { kind: 'new-inquiry'; post: PostDetail };
 type LoadState =
   | { kind: 'loading' }
@@ -244,6 +245,8 @@ export default function App() {
           data = { kind: 'favorites' };
         } else if (routePath === '#/my-reports') {
           data = { kind: 'reports' };
+        } else if (routePath === '#/blocked-members') {
+          data = { kind: 'blocked-members' };
         } else if (routePath === '#/report-queue') {
           data = { kind: 'report-queue' };
         } else if (routePath === '#/my-neighborhoods') {
@@ -323,6 +326,7 @@ export default function App() {
             <a href="#/my-posts" onClick={() => { setCreating(false); setDraftsOpen(false); }}>내 글</a>
             <a href="#/favorites" onClick={() => { setCreating(false); setDraftsOpen(false); }}>관심글</a>
             <a href="#/my-reports">내 신고</a>
+            <a href="#/blocked-members" onClick={() => { setCreating(false); setDraftsOpen(false); }}>차단한 회원</a>
             {member.reportOperator && <a href="#/report-queue">운영자 신고함</a>}
             <a href="#/my-neighborhoods" onClick={() => { setCreating(false); setDraftsOpen(false); }}>내 동네</a>
             <InquiryNotifications key={member.userId} onNavigate={() => {
@@ -366,6 +370,10 @@ export default function App() {
             ? member
               ? <MyReports key={member.userId} />
               : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 내 신고를 볼 수 있습니다.'}</p>
+          : state.data.kind === 'blocked-members'
+            ? member
+              ? <BlockedMembers key={member.userId} />
+              : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 차단한 회원을 볼 수 있습니다.'}</p>
           : state.data.kind === 'report-queue'
             ? member?.reportOperator
               ? <MyReports key={`operator-${member.userId}`} operator />
