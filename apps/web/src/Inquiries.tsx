@@ -531,6 +531,12 @@ export default function Inquiries({ roomId, userId, draft }: {
               <li key={message.id} data-message-id={receivedMessageId} className={own ? 'inquiry-own' : undefined}>
                 {!own && <span className="inquiry-sender">상대방</span>}
                 <span className="inquiry-bubble">{message.content}</span>
+                {!own && (
+                  <details>
+                    <summary>메시지 옵션</summary>
+                    <ReportForm targetType="MESSAGE" targetId={message.id} />
+                  </details>
+                )}
                 {message.id === lastSentId && peerLastReadId !== null && (
                   <span className="inquiry-receipt">{peerLastReadId >= message.id ? '읽음' : '안 읽음'}</span>
                 )}
