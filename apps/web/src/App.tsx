@@ -14,9 +14,10 @@ import FavoriteList from './FavoriteList';
 import MyNeighborhoods from './MyNeighborhoods';
 import ReportForm from './ReportForm';
 import MyReports from './MyReports';
+import HidePostAction from './HidePostAction';
 import BlockedMembers from './BlockedMembers';
 
-type PageData = { kind: 'list' } | { kind: 'mine' } | { kind: 'favorites' } | { kind: 'reports' }
+type PageData = { kind: 'list' } | { kind: 'mine' } | { kind: 'favorites' } | { kind: 'hidden-posts' } | { kind: 'reports' }
   | { kind: 'report-queue' } | { kind: 'blocked-members' } | { kind: 'neighborhoods' } | { kind: 'detail'; post: PostDetail }
   | { kind: 'inquiries'; roomId?: string } | { kind: 'new-inquiry'; post: PostDetail };
 type LoadState =
@@ -243,6 +244,8 @@ export default function App() {
           data = { kind: 'mine' };
         } else if (routePath === '#/favorites') {
           data = { kind: 'favorites' };
+        } else if (routePath === '#/hidden-posts') {
+          data = { kind: 'hidden-posts' };
         } else if (routePath === '#/my-reports') {
           data = { kind: 'reports' };
         } else if (routePath === '#/blocked-members') {
@@ -325,6 +328,7 @@ export default function App() {
             <a href="#/inquiries" onClick={() => { setCreating(false); setDraftsOpen(false); }}>내 대화</a>
             <a href="#/my-posts" onClick={() => { setCreating(false); setDraftsOpen(false); }}>내 글</a>
             <a href="#/favorites" onClick={() => { setCreating(false); setDraftsOpen(false); }}>관심글</a>
+            <a href="#/hidden-posts">숨긴 글</a>
             <a href="#/my-reports">내 신고</a>
             <a href="#/blocked-members" onClick={() => { setCreating(false); setDraftsOpen(false); }}>차단한 회원</a>
             {member.reportOperator && <a href="#/report-queue">운영자 신고함</a>}
@@ -356,7 +360,7 @@ export default function App() {
           </section>
         )}
         {!creating && !draftsOpen && state.kind === 'ready' && (state.data.kind === 'list'
-          ? <PostList key={retry} search={postSearch} onSearchChange={updatePostSearch}
+          ? <PostList key={`list-${member?.userId ?? 'guest'}-${retry}`} search={postSearch} onSearchChange={updatePostSearch}
               returnPosition={returnPosition} onOpenPost={rememberPostListPosition} />
           : state.data.kind === 'mine'
             ? member
@@ -366,6 +370,10 @@ export default function App() {
             ? member
               ? <FavoriteList key={`${member.userId}-${retry}`} />
               : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 관심글을 볼 수 있습니다.'}</p>
+          : state.data.kind === 'hidden-posts'
+            ? member
+              ? <FavoriteList key={`hidden-${member.userId}-${retry}`} hidden />
+              : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 숨긴 글을 볼 수 있습니다.'}</p>
           : state.data.kind === 'reports'
             ? member
               ? <MyReports key={member.userId} />
@@ -501,6 +509,7 @@ function PostContent({ post, member, listHref, inquiryHref, onSaved, onDeleted }
         <PostInquiryLink postId={post.id} postStatus={post.status} inquiryHref={inquiryHref} />
       )}
       {member && !post.canManage && <ReportForm targetType="POST" targetId={post.id} />}
+      {member && !post.canManage && <HidePostAction postId={post.id} />}
       {member && post.canManage && <section className="manage-post" aria-label="게시글 관리">
         {activeReservation ? <p><a href={'#/inquiries/' + post.reservationRoomId}>예약한 대화로 이동</a></p>
           : !completed ? <fieldset disabled={changingStatus || deleting} className="status-controls">
