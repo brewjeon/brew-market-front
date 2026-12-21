@@ -37,6 +37,9 @@ export async function mutate<T>(path: string, method: string, body?: unknown): P
     if (problem?.code === 'POST_RESERVATION_CONFLICT') {
       throw new Error(problem.message ?? '예약 상태가 바뀌었습니다. 현재 상태를 확인해 주세요.');
     }
+    if (problem?.code === 'INQUIRY_CONTACT_BLOCKED') {
+      throw new Error(problem.message ?? '이 상대와 새 메시지를 주고받을 수 없습니다.');
+    }
     const messages: Record<number, string> = {
       400: '입력값을 확인해 주세요.',
       401: '다시 로그인해 주세요.',

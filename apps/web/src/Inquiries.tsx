@@ -9,6 +9,7 @@ import InquiryReservation from './InquiryReservation';
 import ReportForm from './ReportForm';
 
 type Message = { id: number; senderId: number; content: string; kind?: 'TEXT' | 'SYSTEM' };
+type ContactState = { blockedByMe: boolean; canSend: boolean };
 const closedPostMessage = '거래가 완료된 게시글에는 새 문의를 보낼 수 없습니다.';
 
 type InquiryDraft = {
@@ -171,6 +172,9 @@ export default function Inquiries({ roomId, userId, draft }: {
   const [refresh, setRefresh] = useState(0);
   const [meetingListUpdate, setMeetingListUpdate] = useState(0);
   const [reservationUpdate, setReservationUpdate] = useState(0);
+  const [contact, setContact] = useState<ContactState | null>(null);
+  const [contactBusy, setContactBusy] = useState(false);
+  const [contactError, setContactError] = useState('');
 
   const messageList = useRef<HTMLUListElement>(null);
   const readThrough = useRef(0);
@@ -200,14 +204,16 @@ export default function Inquiries({ roomId, userId, draft }: {
       fetching = true;
 
       try {
-        const [history, state] = await Promise.all([
+        const [history, state, contactState] = await Promise.all([
           read<Message[]>('/' + roomId + '/messages', request.signal),
           read<{ peerLastReadId: number }>('/' + roomId + '/read', request.signal),
+          read<ContactState>('/' + roomId + '/contact-block', request.signal),
         ]);
 
         if (request.signal.aborted) return;
 
         setMessages(history);
+        setContact(contactState);
         setPeerLastReadId((current) => Math.max(current ?? 0, state.peerLastReadId));
         setError('');
       } catch (cause) {
@@ -236,13 +242,35 @@ export default function Inquiries({ roomId, userId, draft }: {
     }
     updates.onopen = syncAfterEvent;
     updates.onmessage = syncAfterEvent;
+    function syncOnReturn() {
+      if (document.visibilityState === 'visible') void syncRoom();
+    }
+    document.addEventListener('visibilitychange', syncOnReturn);
     void syncRoom();
 
     return () => {
       request.abort();
       updates.close();
+      document.removeEventListener('visibilitychange', syncOnReturn);
     };
   }, [roomId, refresh]);
+
+  async function changeContactBlock() {
+    if (!roomId || !contact || contactBusy) return;
+    if (!contact.blockedByMe && !window.confirm('상대방과 새 메시지를 주고받을 수 없게 됩니다. 차단할까요?')) return;
+
+    setContactBusy(true);
+    setContactError('');
+    try {
+      await mutate('/inquiries/' + roomId + '/contact-block', contact.blockedByMe ? 'DELETE' : 'PUT');
+      setContact(null);
+      setRefresh((value) => value + 1);
+    } catch (cause) {
+      setContactError(cause instanceof Error ? cause.message : '차단 설정을 변경하지 못했습니다.');
+    } finally {
+      setContactBusy(false);
+    }
+  }
 
   useEffect(() => {
     const list = messageList.current;
@@ -481,6 +509,12 @@ export default function Inquiries({ roomId, userId, draft }: {
         <>
           <InquiryReservation key={roomId} roomId={roomId} update={reservationUpdate + refresh} />
           {!error && !loading && <ReportForm targetType="ROOM" targetId={roomId} />}
+          {!error && !loading && contact && (
+            <button type="button" className="button" disabled={contactBusy} onClick={changeContactBlock}>
+              {contact.blockedByMe ? '차단 해제' : '상대방 차단'}
+            </button>
+          )}
+          {contactError && <p role="alert">{contactError}</p>}
           <ul ref={messageList} className="inquiry-messages">{messages.map((message) => {
             const own = message.senderId === userId;
             const receivedMessageId = own ? undefined : message.id;
@@ -503,7 +537,10 @@ export default function Inquiries({ roomId, userId, draft }: {
               </li>
             );
           })}</ul>
-          {!error && !loading && <InquiryForm label="보내기" draft={draft} send={async (content) => {
+          {!error && !loading && contact?.canSend === false && (
+            <p className="hint">이 상대와 새 메시지를 주고받을 수 없습니다.</p>
+          )}
+          {!error && !loading && contact?.canSend && <InquiryForm label="보내기" draft={draft} send={async (content) => {
             await mutate('/inquiries/' + roomId + '/messages', 'POST', { content });
           }} />}
         </>
