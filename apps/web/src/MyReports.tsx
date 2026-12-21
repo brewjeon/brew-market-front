@@ -2,22 +2,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { reportReasons } from './reportReasons';
 import type { ReportReason } from './reportReasons';
 import { mutate } from './account';
+import { reportTargetLabels } from './ReportForm';
 
 const reviewLabels = {
   PENDING: '접수 완료',
   NEEDS_ACTION: '조치 필요',
   CLOSED: '종료',
+  RESOLVED: '조치 완료',
 };
 type ReviewStatus = keyof typeof reviewLabels;
 
 type ReportEntry = {
   id: string;
-  targetType: 'POST' | 'ROOM';
+  targetType: keyof typeof reportTargetLabels;
   targetId: string;
   title: string | null;
   reason: ReportReason;
   receivedAt: string;
   reviewStatus?: ReviewStatus;
+  reportedMessage?: string | null;
 };
 
 type ReportPage = {
@@ -109,6 +112,7 @@ export default function MyReports({ operator = false }: { operator?: boolean }) 
           }}>
             <option value="PENDING">검토 대기</option>
             <option value="NEEDS_ACTION">조치 필요</option>
+            <option value="RESOLVED">조치 완료</option>
             <option value="CLOSED">종료</option>
           </select>
         </label>
@@ -122,17 +126,27 @@ export default function MyReports({ operator = false }: { operator?: boolean }) 
         <ul className="report-history">
           {items.map((report) => (
             <li key={report.id} className="notice">
-              <strong>{report.targetType === 'POST' ? '게시글' : '대화방'} · {report.title ?? '#' + report.targetId}</strong>
+              <strong>{reportTargetLabels[report.targetType]} · {report.title ?? '#' + report.targetId}</strong>
               <p>{reportReasons[report.reason]} · {operator
                 ? reviewLabels[report.reviewStatus ?? 'PENDING']
+                : report.reviewStatus === 'RESOLVED' ? '조치 완료'
                 : report.reviewStatus && report.reviewStatus !== 'PENDING' ? '검토 완료' : '접수 완료'}</p>
               <time dateTime={report.receivedAt}>{new Date(report.receivedAt).toLocaleString('ko-KR')}</time>
+              {operator && report.targetType === 'MESSAGE' && (
+                <blockquote className="inquiry-bubble">{report.reportedMessage ?? '메시지를 확인할 수 없습니다.'}</blockquote>
+              )}
               {operator && status === 'PENDING' && report.reviewStatus === 'PENDING' && (
                 <div className="actions">
                   <button type="button" disabled={reviewingId !== null || loading}
                     onClick={() => void review(report.id, 'NEEDS_ACTION')}>조치 필요로 분류</button>
                   <button type="button" className="secondary" disabled={reviewingId !== null || loading}
                     onClick={() => void review(report.id, 'CLOSED')}>신고 종료</button>
+                </div>
+              )}
+              {operator && status === 'NEEDS_ACTION' && report.reviewStatus === 'NEEDS_ACTION' && (
+                <div className="actions">
+                  <button type="button" disabled={reviewingId !== null || loading}
+                    onClick={() => void review(report.id, 'RESOLVED')}>조치 완료 기록</button>
                 </div>
               )}
             </li>
