@@ -1,6 +1,6 @@
-# brew-market-front
+# brew-place-front
 
-지역 기반 거래 서비스 `brew-market`의 프론트엔드 저장소입니다.
+지역 기반 거래 서비스 `brew-place`의 프론트엔드 저장소입니다.
 
 ## 구조
 

@@ -33,7 +33,7 @@ export default function MeetingCalendarLink({ roomId, meetingAt, meetingPlace }:
   }, new Date());
 
   return (
-    <a className="meeting-calendar-link" download="brew-market-meeting.ics"
+    <a className="meeting-calendar-link" download="brew-place-meeting.ics"
       href={'data:text/calendar;charset=utf-8,' + encodeURIComponent(calendar)}
       onClick={(event) => {
         if (startsAtMillis <= Date.now()) {
