@@ -308,7 +308,7 @@ export default function App() {
   return (
     <>
       <header className="header">
-        <a href="#/" className="brand" aria-label="브루마켓 홈">brew<span>market</span><span className="brand-dot">.</span></a>
+        <a href="#/" className="brand" aria-label="브루플레이스 홈">brew<span>place</span><span className="brand-dot">.</span></a>
         <nav className="actions" aria-label="회원 메뉴">
           <fieldset className="theme-switch">
             <legend className="visually-hidden">화면 테마</legend>
@@ -345,7 +345,7 @@ export default function App() {
       </header>
       <main>
         {authError && <p role="alert" className="error-message">{authError}</p>}
-        {!authLoading && !member && <p className="hint">구글 로그인 후 브루마켓으로 돌아옵니다.</p>}
+        {!authLoading && !member && <p className="hint">구글 로그인 후 브루플레이스으로 돌아옵니다.</p>}
         {creating && member && <PostForm key={selectedDraft?.id ?? 'new'} draft={selectedDraft ?? undefined}
           onSaved={saved} onCancel={() => { setCreating(false); setSelectedDraft(null); }} />}
         {draftsOpen && member && <DraftList onResume={(draft) => {
@@ -409,7 +409,7 @@ export default function App() {
                 inquiryHref={newInquiryHref(state.data.post.id, searchSuffix)} onSaved={saved}
                 onDeleted={() => { window.location.hash = postListHref; setRetry((value) => value + 1); }} />)}
       </main>
-      <footer>가까운 곳에서 시작하는 새로운 쓰임 · 브루마켓</footer>
+      <footer>가까운 곳에서 시작하는 새로운 쓰임 · 브루플레이스</footer>
     </>
   );
 }
