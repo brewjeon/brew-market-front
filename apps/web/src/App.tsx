@@ -12,13 +12,15 @@ import Inquiries, { NewInquiry, PostInquiryLink } from './Inquiries';
 import InquiryNotifications from './InquiryNotifications';
 import FavoriteList from './FavoriteList';
 import MyNeighborhoods from './MyNeighborhoods';
+import NeighborhoodActivities from './NeighborhoodActivities';
 import ReportForm from './ReportForm';
 import MyReports from './MyReports';
 import HidePostAction from './HidePostAction';
 import BlockedMembers from './BlockedMembers';
 
 type PageData = { kind: 'list' } | { kind: 'mine' } | { kind: 'favorites' } | { kind: 'hidden-posts' } | { kind: 'reports' }
-  | { kind: 'report-queue' } | { kind: 'blocked-members' } | { kind: 'neighborhoods' } | { kind: 'detail'; post: PostDetail }
+  | { kind: 'report-queue' } | { kind: 'blocked-members' } | { kind: 'neighborhoods' } | { kind: 'activities' }
+  | { kind: 'detail'; post: PostDetail }
   | { kind: 'inquiries'; roomId?: string } | { kind: 'new-inquiry'; post: PostDetail };
 type LoadState =
   | { kind: 'loading' }
@@ -254,6 +256,8 @@ export default function App() {
           data = { kind: 'report-queue' };
         } else if (routePath === '#/my-neighborhoods') {
           data = { kind: 'neighborhoods' };
+        } else if (routePath === '#/activities') {
+          data = { kind: 'activities' };
         } else if (match) {
           data = { kind: 'detail', post: await getPost(match[1], controller.signal) };
         } else if (inquiry) {
@@ -333,6 +337,7 @@ export default function App() {
             <a href="#/blocked-members" onClick={() => { setCreating(false); setDraftsOpen(false); }}>차단한 회원</a>
             {member.reportOperator && <a href="#/report-queue">운영자 신고함</a>}
             <a href="#/my-neighborhoods" onClick={() => { setCreating(false); setDraftsOpen(false); }}>내 동네</a>
+            <a href="#/activities" onClick={() => { setCreating(false); setDraftsOpen(false); }}>동네 활동</a>
             <InquiryNotifications key={member.userId} onNavigate={() => {
               setCreating(false);
               setDraftsOpen(false);
@@ -386,6 +391,10 @@ export default function App() {
             ? member?.reportOperator
               ? <MyReports key={`operator-${member.userId}`} operator />
               : <p>{authLoading ? '로그인 확인 중…' : '운영자 권한이 필요합니다.'}</p>
+          : state.data.kind === 'activities'
+            ? member
+              ? <NeighborhoodActivities key={member.userId} />
+              : <p>{authLoading ? '로그인 확인 중…' : '로그인 후 동네 활동을 볼 수 있습니다.'}</p>
           : state.data.kind === 'neighborhoods'
             ? member
               ? <MyNeighborhoods key={member.userId} />
