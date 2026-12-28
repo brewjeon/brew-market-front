@@ -174,8 +174,15 @@ export default function NeighborhoodActivities() {
                   <button type="button" disabled={busy} onClick={() => void change(() => mutate<void>(
                     '/activities/' + activity.id + '/application', 'PUT',
                   ))}>참가 신청</button>
-                ) : <p>{activity.applicationState === 'ACCEPTED' ? '참가 확정'
-                  : activity.applicationState === 'PENDING' ? '신청 완료 · 응답 대기' : '모집 마감'}</p>}
+                ) : activity.applicationState === 'PENDING' ? (
+                  <>
+                    <p>신청 완료 · 응답 대기</p>
+                    <button type="button" className="secondary" disabled={busy}
+                      onClick={() => void change(() => mutate<void>(
+                        '/activities/' + activity.id + '/application', 'DELETE',
+                      ))}>신청 취소</button>
+                  </>
+                ) : <p>{activity.applicationState === 'ACCEPTED' ? '참가 확정' : '모집 마감'}</p>}
               </li>
             ))}
           </ul>
