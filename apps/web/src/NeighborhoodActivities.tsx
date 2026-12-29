@@ -11,6 +11,7 @@ type Activity = {
   startsAt: string;
   mine: boolean;
   matched: boolean;
+  cancelled: boolean;
   applicationState: 'NOT_APPLIED' | 'PENDING' | 'ACCEPTED' | 'CLOSED';
 };
 type Applicant = { id: string; nickname: string; accepted: boolean };
@@ -145,10 +146,15 @@ export default function NeighborhoodActivities() {
               <li key={activity.id} className="notice">
                 <h2>{activity.title}</h2>
                 <time dateTime={activity.startsAt}>{new Date(activity.startsAt).toLocaleString('ko-KR')}</time>
-                <p>{activity.meetingPlace ?? '만날 장소는 참가 확정 후 볼 수 있습니다.'}</p>
-                {activity.mine ? (
+                {!activity.cancelled && <p>{activity.meetingPlace ?? '만날 장소는 참가 확정 후 볼 수 있습니다.'}</p>}
+                {activity.cancelled ? <p>활동 취소</p> : activity.mine ? (
                   <>
                     <p>{activity.matched ? '매칭 완료' : '모집 중'}</p>
+                    <button type="button" className="secondary" disabled={busy} onClick={() => {
+                      if (window.confirm('이 활동을 취소할까요? 참가 신청자에게 취소 상태가 표시됩니다.')) {
+                        void change(() => mutate<void>('/activities/' + activity.id + '/cancellation', 'PUT'));
+                      }
+                    }}>활동 취소</button>
                     <button type="button" disabled={busy}
                       aria-expanded={selectedActivity === activity.id}
                       onClick={() => {
